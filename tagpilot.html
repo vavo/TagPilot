@@ -3,396 +3,1108 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TagPilot ✈️</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+    <title>Caption images · TagPilot</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" integrity="sha384-AMJcAgMUmNt1Zo4ranquGLeT5m7yOrVbtNsNk0oZohvxqKk6RRzXHqlEaS9gFXR7" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js" integrity="sha384-jzwsV9ieM/KUDMeo+d8dc+jm0GEl7ywPNwg10alB5BodVuC/Kx9RpEnyrl2Om9zH" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <style>
-        body { font-family: 'Inter', sans-serif; }
-        ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-track { background: #2d3748; }
-        ::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #718096; }
-        .settings-icon { position: fixed; top: 10px; left: 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; cursor: pointer; z-index: 1000; color: #e5e7eb; background: rgba(31, 41, 55, 0.9); border: 1px solid #374151; border-radius: 8px; padding: 8px 10px; }
-        .settings-icon-symbol { font-size: 22px; line-height: 1; }
-        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 2000; justify-content: center; align-items: center; }
-        .modal-content { background: #1f2937; padding: 24px; border-radius: 12px; width: 320px; color: white; }
-        .settings-modal-content { width: min(960px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; }
-        .close { float: right; cursor: pointer; font-size: 24px; }
-        .collapsible-content { transition: max-height 0.3s ease-out; max-height: 0; overflow: hidden; }
-        .collapsible-content.expanded { max-height: 1000px; overflow-y: auto; }
-        .rotate-icon { transition: transform 0.3s ease; }
-        .rotate-icon.expanded { transform: rotate(180deg); }
+/* Feather v4.29.2 icons (MIT), used as CSS masks so they follow the theme. */
+:root {
+    --i-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    --i-chevron-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='15 18 9 12 15 6'/%3E%3C/svg%3E");
+    --i-chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'/%3E%3C/svg%3E");
+    --i-crop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.13 1L6 16a2 2 0 0 0 2 2h15'/%3E%3Cpath d='M1 6.13L16 6a2 2 0 0 1 2 2v15'/%3E%3C/svg%3E");
+    --i-download: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='7 10 12 15 17 10'/%3E%3Cline x1='12' y1='15' x2='12' y2='3'/%3E%3C/svg%3E");
+    --i-external-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3Cpolyline points='15 3 21 3 21 9'/%3E%3Cline x1='10' y1='14' x2='21' y2='3'/%3E%3C/svg%3E");
+    --i-eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+    --i-file-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='16' y1='13' x2='8' y2='13'/%3E%3Cline x1='16' y1='17' x2='8' y2='17'/%3E%3Cpolyline points='10 9 9 9 8 9'/%3E%3C/svg%3E");
+    --i-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");
+    --i-refresh-cw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='23 4 23 10 17 10'/%3E%3Cpolyline points='1 20 1 14 7 14'/%3E%3Cpath d='M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15'/%3E%3C/svg%3E");
+    --i-save: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/%3E%3Cpolyline points='17 21 17 13 7 13 7 21'/%3E%3Cpolyline points='7 3 7 8 15 8'/%3E%3C/svg%3E");
+    --i-settings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'/%3E%3C/svg%3E");
+    --i-tag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z'/%3E%3Cline x1='7' y1='7' x2='7.01' y2='7'/%3E%3C/svg%3E");
+    --i-trash-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3 6 5 6 21 6'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3Cline x1='10' y1='11' x2='10' y2='17'/%3E%3Cline x1='14' y1='11' x2='14' y2='17'/%3E%3C/svg%3E");
+    --i-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='18' y1='6' x2='6' y2='18'/%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3C/svg%3E");
+}
+:root {
+    color-scheme: dark;
+    --bg: #15181e;
+    --surface: #1b2028;
+    --text: #f1f3f7;
+    --muted: #a8b2c3;
+    --border: #343b47;
+    --chip: #2c3441;
+    --accent: #ef765a;
+    --primary: #cf4222;
+    --danger: #ff9696;
+    --link: #8cbcff;
+}
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f8fafc;
+    --surface: #fff;
+    --text: #0f172a;
+    --muted: #475569;
+    --border: #dbe3ee;
+    --chip: #edf1f6;
+    --accent: #b8381a;
+    --danger: #bd2525;
+    --link: #175dc7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, input, select, textarea { font: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); padding: 9px 14px; cursor: pointer; min-height: 40px; }
+button:hover:not(:disabled) { background: var(--chip); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+button.primary:hover:not(:disabled) { background: #b8381a; }
+button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+.icon { display: inline-block; width: 20px; height: 20px; flex: 0 0 20px; background: currentColor; mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -1.1px; font-weight: 750; }
+h2 { font-size: 23px; letter-spacing: -.6px; line-height: 1.3; }
+.workspace, .settings-page { max-width: 1600px; margin: 0 auto; padding: 24px 12px; }
+.embedded .workspace, .embedded .settings-page { padding-top: 0; }
+.page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 22px; }
+.eyebrow { color: var(--muted); font-size: 13px; line-height: 1.4; margin-bottom: 2px; }
+.subtitle { color: var(--muted); font-size: 18px; line-height: 1.4; margin-top: 4px; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.hint { font-size: 13px; color: var(--muted); }
+input:not([type=radio]), select, textarea { width: 100%; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px; }
+input:not([type=radio]), select { padding-top: 7px; padding-bottom: 7px; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+input:disabled { background: var(--chip); color: var(--muted); }
+input[type=radio] { width: 20px; height: 20px; accent-color: var(--primary); flex-shrink: 0; }
+textarea { min-height: 122px; resize: vertical; }
+.dataset-details { display: flex; align-items: baseline; gap: 28px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 16px; }
+.dataset-field { display: flex; align-items: baseline; gap: 16px; flex: 1; min-width: 0; }
+.dataset-field:first-child { flex: 1.35; }
+.dataset-field > label { white-space: nowrap; font-weight: 550; }
+.dataset-field > div { flex: 1; min-width: 0; }
+.dataset-field .hint { margin-top: 4px; }
+#image-count { white-space: nowrap; color: var(--muted); font-size: 14px; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.toolbar button { padding: 8px 12px; font-size: 14px; }
+.import-hint { margin: 8px 0 22px; }
+.tag-viewer { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); margin-bottom: 14px; }
+.tag-viewer-header { width: 100%; justify-content: flex-start; flex-wrap: wrap; text-align: left; padding: 14px 18px; border: 0; background: transparent; gap: 16px; }
+#total-tags-badge { font-size: 13px; color: var(--muted); }
+.collapsible-content { display: none; }
+.collapsible-content.expanded { display: block; }
+.rotate-icon { display: flex; transform: rotate(-90deg); }
+.rotate-icon.expanded { transform: none; }
+#tag-viewer-list { display: flex; flex-wrap: wrap; gap: 9px; padding: 0 18px 16px; max-height: 200px; overflow-y: auto; }
+.tag-pill { display: inline-flex; align-items: center; gap: 9px; padding: 5px 10px; border-radius: 6px; background: var(--chip); font-size: 14px; overflow-wrap: anywhere; max-width: 100%; }
+.tag-pill .tag-count { color: var(--muted); }
+.tag-pill button { padding: 0; min-height: 24px; min-width: 24px; border: 0; background: transparent; color: var(--muted); }
+.tag-pill .icon { width: 14px; height: 14px; flex-basis: 14px; }
+#image-grid { border: 1px solid var(--border); background: var(--surface); border-radius: 7px; padding: 0 18px; }
+.image-card { display: grid; grid-template-columns: minmax(150px, 25%) minmax(180px, 1fr) 180px; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.image-card:last-child { border-bottom: 0; }
+.image-thumbnail { display: block; width: 100%; border: 0; padding: 0; background: var(--chip); overflow: hidden; }
+.image-thumbnail img { width: 100%; aspect-ratio: 1.2; object-fit: contain; display: block; border-radius: 5px; }
+.text-button { border: 0; padding: 0; background: transparent; min-height: 30px; color: var(--link); justify-content: flex-start; font-size: 13px; }
+.text-button:hover:not(:disabled) { background: transparent; text-decoration: underline; }
+.preview-link { margin-top: 4px; }
+.image-info { min-width: 0; }
+.image-metadata { overflow-wrap: anywhere; margin: 4px 0 12px; font-size: 14px; }
+.image-resolution { color: var(--muted); margin-left: 8px; white-space: nowrap; }
+.editor-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.editor-tabs button { border: 0; border-radius: 0; background: transparent; padding: 8px 24px; border-bottom: 2px solid transparent; }
+.editor-tabs button[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--primary); }
+.tag-area-wrapper { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; }
+.tag-area-wrapper textarea { min-height: 130px; }
+.tag-area-wrapper input { margin-top: 2px; }
+.image-actions { display: flex; flex-direction: column; gap: 8px; align-self: start; }
+.image-actions button { width: 100%; }
+.single-processing-status { font-size: 12px; color: var(--muted); min-height: 0; }
+.single-processing-status.invisible { display: none; }
+.workspace-footer { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.workspace-footer nav { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.empty-state { border: 1px dashed var(--border); text-align: center; padding: 70px 20px; border-radius: 8px; background: var(--surface); }
+.empty-state p { margin-top: 12px; }
+.settings-page > .text-button { margin-bottom: 12px; }
+.settings-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.settings-columns > div + div { border-left: 1px solid var(--border); padding-left: 28px; }
+.settings-columns .settings-section:last-child { margin-bottom: 0; }
+.settings-page .workspace-footer { margin-top: 12px; }
+.settings-section { margin-bottom: 28px; }
+.settings-section h2 { border-bottom: 1px solid var(--border); margin-bottom: 14px; padding-bottom: 9px; font-size: 21px; }
+.field { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(130px, 1.15fr); align-items: center; gap: 14px; margin-bottom: 12px; }
+.field label { color: var(--muted); font-size: 14px; }
+.field-wide { display: block; margin-top: 18px; }
+.field-wide label { display: block; margin-bottom: 6px; }
+.field-wide textarea { min-height: 120px; font-size: 14px; }
+.key-input { display: flex; position: relative; }
+.key-input input { padding-right: 42px; }
+.key-input button { position: absolute; right: 1px; top: 1px; border: 0; background: transparent; padding: 6px; min-height: 34px; }
+.field:has(.key-input) { position: relative; }
+.field:has(.key-input) small { position: absolute; left: 0; top: calc(50% + 9px); font-size: 10px; }
+.field small { color: var(--muted); font-size: 12px; }
+.overlay { position: fixed; inset: 0; background: #0f172a99; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.dialog { position: relative; width: 100%; max-width: 550px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px; max-height: calc(100dvh - 48px); overflow: auto; box-shadow: 0 16px 50px #0003; }
+.dialog h2 { font-size: 26px; padding-right: 26px; }
+.dialog .subtitle { font-size: 16px; margin-bottom: 12px; }
+fieldset { padding: 0; border: 0; margin: 20px 0; }
+.radio-option { display: flex; align-items: flex-start; gap: 18px; padding: 12px 0; cursor: pointer; }
+.radio-option strong { display: block; font-size: 17px; }
+.radio-option small { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+.batch-details { border-top: 1px solid var(--border); padding: 16px 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 10px; }
+.batch-details p { white-space: pre-line; }
+.dialog-close { position: absolute; top: 14px; right: 14px; padding: 5px; min-height: 30px; border: 0; background: transparent; }
+.dialog-actions { display: flex; gap: 14px; margin-top: 12px; }
+.dialog-actions button { flex: 1; }
+.progress-track { height: 10px; border-radius: 5px; background: var(--chip); margin: 20px 0 10px; overflow: hidden; }
+.progress-bar { height: 100%; background: var(--primary); }
+.preview { flex-direction: column; gap: 20px; background: #080c13ed; color: #fff; }
+.preview-toolbar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.preview-toolbar p { overflow-wrap: anywhere; min-width: 0; }
+.preview-toolbar .actions { flex-shrink: 0; }
+#preview-image { max-width: 100%; min-height: 0; flex: 1; object-fit: contain; }
+.preview-navigation { display: flex; align-items: center; gap: 24px; font-size: 13px; }
+.crop { flex-direction: column; gap: 20px; }
+.crop-canvas { width: min(100%, 1000px); height: 75dvh; min-height: 0; }
+#crop-image { display: block; max-width: 100%; max-height: 100%; }
+.notification { position: fixed; top: 16px; right: 16px; max-width: min(460px, calc(100% - 32px)); z-index: 100; padding: 14px 18px; border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 7px; background: var(--surface); box-shadow: 0 6px 28px #0003; }
+.hidden, [hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 1050px) {
+    .image-card { grid-template-columns: minmax(150px, 26%) minmax(180px, 1fr) 150px; gap: 18px; }
+    .dataset-details { flex-wrap: wrap; gap: 16px; }
+    .dataset-field { min-width: 250px; }
+    .settings-columns { gap: 24px; }
+}
+@media (max-width: 650px) {
+    .workspace, .settings-page { padding: 16px 8px; }
+    .page-header { margin-bottom: 22px; }
+    .page-header .actions { width: 100%; }
+    .page-header .actions button { flex: 1 1 auto; font-size: 13px; padding: 8px; }
+    .dataset-field { flex-basis: 100%; min-width: 0; display: grid; grid-template-columns: 100px 1fr; }
+    .dataset-field:first-child { flex-basis: 100%; }
+    .image-card { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .image-thumbnail img { max-height: 320px; aspect-ratio: 1.4; }
+    .image-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .single-processing-status { grid-column: 1 / -1; }
+    .tag-viewer-header .hint { display: none; }
+    .settings-columns { display: block; }
+    .settings-columns > div + div { border: 0; padding: 0; }
+    .field { grid-template-columns: minmax(110px, 1fr) minmax(120px, 1.2fr); }
+    .dialog { padding: 22px; }
+    .overlay { padding: 12px; }
+    .preview-navigation { gap: 10px; }
+    .preview-navigation > span { display: none; }
+    .preview-toolbar { align-items: flex-start; flex-direction: column; }
+    .workspace-footer nav { width: 100%; justify-content: space-between; gap: 8px; }
+}
+
+
+.draft-recovery { border:1px solid var(--border); border-radius:10px; padding:12px 18px; margin-bottom:20px; }
+.draft-recovery p { margin:6px 0; overflow-wrap:anywhere; }
+.draft-recovery button { margin:6px 8px 6px 0; }
+
+@media (min-width: 651px) and (max-width: 800px) {
+    .settings-columns { display: block; }
+    .settings-columns > div + div { border: 0; padding: 0; }
+}
+/* Dataset-to-training steps, as LoRA Pilot shows them. */
+.preparation-steps { display:flex; flex-wrap:wrap; gap:8px 18px; list-style:none; padding:0; margin:16px 0 24px; counter-reset:prepare-step; font-size:14px; line-height:1.5; }
+.preparation-steps li { counter-increment:prepare-step; padding:6px 0; border-bottom:2px solid transparent; }
+.preparation-steps li::before { content:counter(prepare-step) ". "; }
+.preparation-steps [aria-current="step"] { border-bottom-color:currentColor; font-weight:700; }
+.preparation-steps[hidden] { display:none; }
     </style>
+    <script>
+        (function initTagPilotTheme() {
+            document.documentElement.classList.toggle("embedded", window.parent !== window);
+            function normalizeTheme(value) {
+                return value === "light" || value === "dark" ? value : "";
+            }
+
+            function readParentTheme() {
+                try {
+                    if (window.parent === window) return "";
+                    return normalizeTheme(window.parent?.document?.documentElement?.getAttribute("data-theme"));
+                } catch (e) {
+                    return "";
+                }
+            }
+
+            function readStoredTheme() {
+                try {
+                    return normalizeTheme(localStorage.getItem("theme"));
+                } catch (e) {
+                    return "";
+                }
+            }
+
+            function applyTheme() {
+                const mode = readParentTheme() || readStoredTheme() || "dark";
+                document.documentElement.setAttribute("data-theme", mode);
+            }
+
+            function observeParentTheme() {
+                if (window.parent === window) return;
+                try {
+                    const parentRoot = window.parent?.document?.documentElement;
+                    if (!parentRoot) return;
+                    const observer = new MutationObserver(applyTheme);
+                    observer.observe(parentRoot, { attributes: true, attributeFilter: ["data-theme"] });
+                    window.addEventListener("beforeunload", () => observer.disconnect());
+                } catch (e) {
+                    // ignore cross-origin / timing issues
+                }
+            }
+
+            applyTheme();
+            observeParentTheme();
+            window.addEventListener("storage", (event) => {
+                if (event.key === "theme") {
+                    applyTheme();
+                }
+            });
+        })();
+    </script>
 </head>
-<body class="bg-gray-900 text-gray-200">
-
-    <!-- Settings Icon -->
-    <div id="settings-icon" class="settings-icon">
-        <span class="settings-icon-symbol">⚙️</span>
-        <span>Settings</span>
-    </div>
-
-    <div id="lora-pilot-family-link" class="fixed bottom-3 right-3 z-[900] text-xs text-gray-500">
-        Part of <a href="https://github.com/vavo/lora-pilot" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-indigo-300 underline underline-offset-2">Lora Pilot</a> family
-    </div>
-
-    <!-- Settings Modal -->
-    <div id="settingsModal" class="modal">
-        <div class="modal-content settings-modal-content">
-            <span class="close" id="closeSettings">×</span>
-            <h2 class="text-2xl mb-4">Settings</h2>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
-                <section class="border border-gray-700 rounded-lg p-4 bg-gray-900/40">
-                    <h3 class="text-lg font-semibold text-white mb-3">Tagging Options</h3>
-                    <label class="block mb-2 text-sm text-gray-400">Default model</label>
-                    <select id="tag-default-model" class="w-full bg-gray-700 p-2 rounded mb-4">
-                        <option value="gemini">Gemini</option>
-                        <option value="grok">Grok</option>
-                        <option value="openai">OpenAI</option>
-                        <option value="claude">Claude</option>
-                        <option value="vllm">vLLM OpenAI compatible</option>
-                        <option value="deepdanbooru">DeepDanbooru</option>
-                        <option value="wd14">WD1.4 Tagger</option>
-                    </select>
-                    <label class="block mb-2 text-sm text-gray-400">Max number of tags per image</label>
-                    <input type="number" id="setting-max-tags" value="30" min="1" max="100" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500 mb-4">
-                    <label class="block mb-2 text-sm text-gray-400">System prompt</label>
-                    <textarea id="tag-system-prompt" class="w-full h-40 bg-gray-900 border border-gray-600 rounded p-2 text-xs text-gray-300 focus:outline-none focus:border-indigo-500"></textarea>
-                </section>
-
-                <section class="border border-gray-700 rounded-lg p-4 bg-gray-900/40">
-                    <h3 class="text-lg font-semibold text-white mb-3">Captioning Options</h3>
-                    <label class="block mb-2 text-sm text-gray-400">Default model</label>
-                    <select id="caption-default-model" class="w-full bg-gray-700 p-2 rounded mb-4">
-                        <option value="gemini">Gemini</option>
-                        <option value="grok">Grok</option>
-                        <option value="openai">OpenAI</option>
-                        <option value="claude">Claude</option>
-                        <option value="vllm">vLLM OpenAI compatible</option>
-                    </select>
-                    <label class="block mb-2 text-sm text-gray-400">Max caption length (words)</label>
-                    <input type="number" id="setting-max-caption-len" value="50" min="5" max="200" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-purple-500 mb-4">
-                    <label class="block mb-2 text-sm text-gray-400">System prompt</label>
-                    <textarea id="caption-system-prompt" class="w-full h-40 bg-gray-900 border border-gray-600 rounded p-2 text-xs text-gray-300 focus:outline-none focus:border-purple-500"></textarea>
-                </section>
+<body>
+    <main id="workspace" class="workspace">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">
+                    TagPilot
+                </p>
+                <h1>
+                    Caption images
+                </h1>
+                <p class="subtitle">
+                    Caption, tag and prepare your training dataset.
+                </p>
             </div>
-
-            <section class="border border-gray-700 rounded-lg p-4 bg-gray-900/40 mb-5">
-                <h3 class="text-lg font-semibold text-white mb-3">Crop Options</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">Crop Size</label>
-                        <select id="crop-aspect-ratio" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                            <option value="freeform">Free form</option>
-                            <option value="1:1">1:1 Square</option>
-                            <option value="16:9">16:9 Landscape</option>
-                            <option value="3:2">3:2 Landscape</option>
-                            <option value="4:3">4:3 Landscape</option>
-                            <option value="21:9">21:9 Widescreen</option>
-                            <option value="9:16">9:16 Portrait</option>
-                            <option value="2:3">2:3 Portrait</option>
-                            <option value="3:4">3:4 Portrait</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">Crop width (px)</label>
-                        <input type="number" id="crop-width" value="1024" min="64" max="8192" step="64" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                    </div>
-                </div>
-            </section>
-
-            <section class="border border-gray-700 rounded-lg p-4 bg-gray-900/40 mb-5">
-                <h3 class="text-lg font-semibold text-white mb-3">Model API Keys</h3>
-                <div class="overflow-x-auto">
-                    <table id="model-api-key-table" class="w-full text-sm">
-                        <thead class="text-gray-400">
-                            <tr>
-                                <th class="text-left font-medium py-2 pr-4">Model</th>
-                                <th class="text-left font-medium py-2 pr-4">API key</th>
-                                <th class="text-left font-medium py-2">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-700">
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">Gemini</td>
-                                <td class="py-2 pr-4"><input type="password" id="api-key-gemini" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500"></td>
-                                <td class="py-2 text-xs text-gray-500" data-key-status="gemini">Not saved</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">Grok</td>
-                                <td class="py-2 pr-4"><input type="password" id="api-key-grok" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500"></td>
-                                <td class="py-2 text-xs text-gray-500" data-key-status="grok">Not saved</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">OpenAI</td>
-                                <td class="py-2 pr-4"><input type="password" id="api-key-openai" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500"></td>
-                                <td class="py-2 text-xs text-gray-500" data-key-status="openai">Not saved</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">Claude</td>
-                                <td class="py-2 pr-4"><input type="password" id="api-key-claude" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500"></td>
-                                <td class="py-2 text-xs text-gray-500" data-key-status="claude">Not saved</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">vLLM OpenAI compatible</td>
-                                <td class="py-2 pr-4"><input type="password" id="api-key-vllm" placeholder="sk-pod-id" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500"></td>
-                                <td class="py-2 text-xs text-gray-500" data-key-status="vllm">Not saved</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">DeepDanbooru</td>
-                                <td class="py-2 pr-4"><input type="text" id="api-key-deepdanbooru" disabled value="No key required" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-500"></td>
-                                <td class="py-2 text-xs text-teal-400">Ready</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-4 text-gray-200">WD1.4 Tagger</td>
-                                <td class="py-2 pr-4"><input type="password" id="api-key-wd14" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500"></td>
-                                <td class="py-2 text-xs text-gray-500" data-key-status="wd14">Not saved</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">DeepDanbooru threshold</label>
-                        <input type="number" id="ddThreshold" min="0" max="1" step="0.05" value="0.5" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">WD1.4 general threshold</label>
-                        <input type="number" id="wdGeneralThresh" min="0" max="1" step="0.05" value="0.35" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">WD1.4 character threshold</label>
-                        <input type="number" id="wdCharThresh" min="0" max="1" step="0.05" value="0.85" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-gray-700">
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">vLLM endpoint URL</label>
-                        <input type="url" id="vllm-endpoint" placeholder="https://pod-id-8000.proxy.runpod.net" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block mb-2 text-sm text-gray-400">vLLM model preset</label>
-                        <select id="vllm-model-preset" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                            <option value="">Custom model ID</option>
-                            <option value="Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5 VL 3B Instruct</option>
-                            <option value="Qwen/Qwen2.5-VL-7B-Instruct">Qwen2.5 VL 7B Instruct</option>
-                            <option value="Qwen/Qwen3-VL-4B-Instruct">Qwen3 VL 4B Instruct</option>
-                            <option value="Qwen/Qwen3-VL-8B-Instruct">Qwen3 VL 8B Instruct</option>
-                            <option value="Qwen/Qwen3.5-9B-Instruct">Qwen3.5 9B Instruct</option>
-                            <option value="google/gemma-3-4b-it">Gemma 3 4B IT</option>
-                            <option value="google/gemma-3-12b-it">Gemma 3 12B IT</option>
-                            <option value="mistralai/Pixtral-12B-2409">Mistral Pixtral 12B</option>
-                            <option value="mistralai/Mistral-Small-3.1-24B-Instruct-2503">Mistral Small 3.1 24B</option>
-                        </select>
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block mb-2 text-sm text-gray-400">vLLM model type</label>
-                        <input type="text" id="vllm-model-type" value="Qwen/Qwen3-8B" placeholder="Qwen/Qwen3-8B" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
-                    </div>
-                </div>
-            </section>
-
-            <div class="flex justify-end">
-                <button id="saveSettings" class="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded">Save</button>
+            <div class="actions">
+                <button type="button" id="settings-icon" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-settings)">
+                    </span>
+                    TagPilot settings
+                </button>
+                <button type="button" id="export-button" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-download)">
+                    </span>
+                    Export ZIP
+                </button>
+                <button type="button" id="save-workspace-button" class="primary">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-save)">
+                    </span>
+                    Save to workspace
+                </button>
+                <button type="button" id="save-training-button" hidden>Save &amp; open guided training</button>
             </div>
-        </div>
-    </div>
-
-    <!-- Notification -->
-    <div id="notification" class="hidden fixed top-5 right-5 bg-yellow-500 text-gray-900 py-3 px-5 rounded-lg shadow-lg z-50 transition-all duration-300 transform translate-x-full">
-        <p id="notification-text"></p>
-    </div>
-
-    <div class="container mx-auto p-4 md:p-8">
-        <header class="text-center mb-8">
-            <h1 class="text-4xl font-bold text-white mb-2">TagPilot ✈️</h1>
-            <p class="text-lg text-gray-400">Advanced LoRA Dataset Tagger</p>
         </header>
-
-        <div class="bg-gray-800 p-6 rounded-lg shadow-lg mb-8">
-            <h2 class="text-2xl font-semibold mb-4 text-white">1. Load Your Dataset</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto">
+        <ol class="preparation-steps" aria-label="Dataset to training"><li>Reference</li><li>Review images</li><li aria-current="step">Caption in TagPilot</li><li>Train</li></ol>
+        <section id="draft-recovery" class="draft-recovery" aria-label="Browser draft">
+            <p id="draft-status" role="status">Checking for a browser draft…</p>
+            <button id="draft-restore" type="button" hidden>Restore draft</button>
+            <button id="draft-discard" type="button" hidden>Discard draft</button>
+            <button id="draft-resume" type="button" hidden>Resume unfinished images</button>
+            <button id="draft-without" type="button" hidden>Continue without recovery</button>
+            <p class="hint">Drafts stay in this browser, not in your training folder. Save to workspace when ready. Reloading pauses captioning; API keys are never saved in drafts.</p>
+        </section>
+        <div class="dataset-details">
+            <div class="dataset-field">
+                <label id="dataset-name-label" for="dataset-name-input">
+                    Dataset name
+                </label>
                 <div>
-                    <label for="image-upload" class="w-full h-full flex flex-col items-center justify-center p-6 bg-gray-700 hover:bg-indigo-600 border-2 border-dashed border-gray-500 rounded-lg cursor-pointer transition-all">
-                        <svg class="w-10 h-10 mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        <span class="font-semibold">Upload Photos</span>
-                        <span class="text-sm text-gray-400">Select individual image files</span>
+                    <input id="dataset-name-input" type="text" placeholder="Name your dataset">
+                    <p class="hint">
+                        Used for export and workspace save.
+                    </p>
+                </div>
+            </div>
+            <div class="dataset-field">
+                <label id="trigger-word-label" for="trigger-word-input">
+                    Trigger word
+                </label>
+                <input id="trigger-word-input" type="text" placeholder="e.g. ohwx man">
+            </div>
+            <span id="image-count" aria-live="polite">
+                0 images
+            </span>
+        </div>
+        <div class="toolbar">
+            <div class="actions">
+                <button type="button" id="add-photos" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-plus)">
+                    </span>
+                    Add photos
+                </button>
+                <button type="button" id="import-zip" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-file-text)">
+                    </span>
+                    Import dataset ZIP
+                </button>
+                <input id="image-upload" type="file" hidden multiple accept="image/png,image/jpeg,image/webp,.txt">
+                <input id="zip-upload" type="file" hidden accept=".zip">
+            </div>
+            <div class="actions">
+                <button type="button" id="tag-all-button" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-tag)">
+                    </span>
+                    Tag all
+                </button>
+                <button type="button" id="caption-all-button" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-file-text)">
+                    </span>
+                    Caption all
+                </button>
+                <button type="button" id="clear-tags-button" class="danger">
+                    Clear tags/captions
+                </button>
+                <button type="button" id="reset-button" class="danger">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-refresh-cw)">
+                    </span>
+                    Reset all
+                </button>
+            </div>
+        </div>
+        <p class="hint import-hint">
+            Import photos with matching .txt files. Duplicate images are skipped.
+        </p>
+        <section id="tag-viewer-section" class="tag-viewer hidden">
+            <button id="tag-viewer-header" class="tag-viewer-header" aria-expanded="true" aria-controls="tag-viewer-content">
+                <span id="tag-viewer-arrow" class="rotate-icon expanded">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-chevron-down)">
+                    </span>
+                </span>
+                <strong>
+                    Dataset tag viewer
+                </strong>
+                <span id="total-tags-badge">
+                    0 unique tags
+                </span>
+                <span class="hint">
+                    Remove a tag from every tagged image.
+                </span>
+            </button>
+            <div id="tag-viewer-content" class="collapsible-content expanded">
+                <div id="tag-viewer-list">
+                </div>
+            </div>
+        </section>
+        <section id="tagger-section">
+            <div id="image-grid">
+            </div>
+        </section>
+        <div id="placeholder" class="empty-state">
+            <h2>
+                Build your training dataset
+            </h2>
+            <p>
+                Add photos or import a dataset ZIP with existing captions to get started.
+            </p>
+            <p class="hint">
+                Save to workspace or export to keep a copy outside this browser.
+            </p>
+        </div>
+        <footer class="workspace-footer">
+            <p class="hint">
+                Browser drafts are for recovery. Save or export to keep your training dataset.
+            </p>
+            <nav aria-label="Image pages">
+                <button type="button" id="page-prev" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-chevron-left)">
+                    </span>
+                    Previous
+                </button>
+                <span id="page-status" aria-live="polite">
+                    Page 1 of 1
+                </span>
+                <button type="button" id="page-next" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-chevron-right)">
+                    </span>
+                    Next
+                </button>
+            </nav>
+        </footer>
+    </main>
+    <section id="settingsModal" class="settings-page" aria-labelledby="settings-title" style="display:none">
+        <button id="back-settings" class="text-button">
+            <span class="icon" aria-hidden="true" style="--icon:var(--i-chevron-left)">
+            </span>
+            Back to Caption images
+        </button>
+        <header class="page-header">
+            <div>
+                <h1 id="settings-title" tabindex="-1">
+                    TagPilot settings
+                </h1>
+                <p class="subtitle">
+                    Defaults for tagging, captioning and cropping.
+                </p>
+            </div>
+            <button type="button" id="closeSettings" class="">
+                Close
+            </button>
+        </header>
+        <div class="settings-columns">
+            <div>
+                <section class="settings-section">
+                    <h2>
+                        Tagging
+                    </h2>
+                    <div class="field ">
+                        <label for="tag-default-model">
+                            Default model
+                        </label>
+                        <select id="tag-default-model">
+                            <option value="local">Local Qwen3-VL (CPU, no API key)</option>
+                            <option value="gemini">
+                                Gemini
+                            </option>
+                            <option value="grok">
+                                Grok
+                            </option>
+                            <option value="openai">
+                                OpenAI
+                            </option>
+                            <option value="claude">
+                                Claude
+                            </option>
+                            <option value="vllm">
+                                vLLM OpenAI compatible
+                            </option>
+                            <option value="deepdanbooru">
+                                DeepDanbooru
+                            </option>
+                            <option value="wd14">
+                                WD1.4 Tagger
+                            </option>
+                        </select>
+                    </div>
+                    <div class="field ">
+                        <label for="setting-max-tags">
+                            Maximum tags per image
+                        </label>
+                        <input type="number" id="setting-max-tags" value="30" min="1" max="100">
+                    </div>
+                    <div class="field field-wide">
+                        <label for="tag-system-prompt">
+                            System prompt
+                        </label>
+                        <textarea id="tag-system-prompt">
+                        </textarea>
+                    </div>
+                </section>
+                <section class="settings-section">
+                    <h2>
+                        Crop
+                    </h2>
+                    <div class="field ">
+                        <label for="crop-aspect-ratio">
+                            Aspect ratio
+                        </label>
+                        <select id="crop-aspect-ratio">
+                            <option value="freeform">
+                                Free form
+                            </option>
+                            <option value="1:1">
+                                1:1 Square
+                            </option>
+                            <option value="16:9">
+                                16:9 Landscape
+                            </option>
+                            <option value="3:2">
+                                3:2 Landscape
+                            </option>
+                            <option value="4:3">
+                                4:3 Landscape
+                            </option>
+                            <option value="21:9">
+                                21:9 Widescreen
+                            </option>
+                            <option value="9:16">
+                                9:16 Portrait
+                            </option>
+                            <option value="2:3">
+                                2:3 Portrait
+                            </option>
+                            <option value="3:4">
+                                3:4 Portrait
+                            </option>
+                        </select>
+                    </div>
+                    <div class="field ">
+                        <label for="crop-width">
+                            Crop width (px)
+                        </label>
+                        <input type="number" id="crop-width" value="1024" min="64" max="8192" step="64">
+                    </div>
+                </section>
+                <section class="settings-section">
+                    <h2>
+                        Tagger thresholds
+                    </h2>
+                    <div class="field ">
+                        <label for="ddThreshold">
+                            DeepDanbooru threshold
+                        </label>
+                        <input type="number" id="ddThreshold" min="0" max="1" step="0.05" value="0.5">
+                    </div>
+                    <div class="field ">
+                        <label for="wdGeneralThresh">
+                            WD1.4 general threshold
+                        </label>
+                        <input type="number" id="wdGeneralThresh" min="0" max="1" step="0.05" value="0.35">
+                    </div>
+                    <div class="field ">
+                        <label for="wdCharThresh">
+                            WD1.4 character threshold
+                        </label>
+                        <input type="number" id="wdCharThresh" min="0" max="1" step="0.05" value="0.85">
+                    </div>
+                </section>
+                <section class="settings-section">
+                    <h2>
+                        vLLM connection
+                    </h2>
+                    <div class="field ">
+                        <label for="vllm-endpoint">
+                            Endpoint URL
+                        </label>
+                        <input type="url" id="vllm-endpoint" placeholder="https://pod-id-8000.proxy.runpod.net">
+                    </div>
+                    <div class="field ">
+                        <label for="vllm-model-preset">
+                            Model preset
+                        </label>
+                        <select id="vllm-model-preset">
+                            <option value="">
+                                Custom model ID
+                            </option>
+                            <option value="Qwen/Qwen2.5-VL-3B-Instruct">
+                                Qwen2.5 VL 3B Instruct
+                            </option>
+                            <option value="Qwen/Qwen2.5-VL-7B-Instruct">
+                                Qwen2.5 VL 7B Instruct
+                            </option>
+                            <option value="Qwen/Qwen3-VL-4B-Instruct">
+                                Qwen3 VL 4B Instruct
+                            </option>
+                            <option value="Qwen/Qwen3-VL-8B-Instruct">
+                                Qwen3 VL 8B Instruct
+                            </option>
+                            <option value="Qwen/Qwen3.5-9B-Instruct">
+                                Qwen3.5 9B Instruct
+                            </option>
+                            <option value="google/gemma-3-4b-it">
+                                Gemma 3 4B IT
+                            </option>
+                            <option value="google/gemma-3-12b-it">
+                                Gemma 3 12B IT
+                            </option>
+                            <option value="mistralai/Pixtral-12B-2409">
+                                Mistral Pixtral 12B
+                            </option>
+                            <option value="mistralai/Mistral-Small-3.1-24B-Instruct-2503">
+                                Mistral Small 3.1 24B
+                            </option>
+                        </select>
+                    </div>
+                    <div class="field ">
+                        <label for="vllm-model-type">
+                            Model type
+                        </label>
+                        <input type="text" id="vllm-model-type" value="Qwen/Qwen3-8B" placeholder="Qwen/Qwen3-8B">
+                    </div>
+                </section>
+            </div>
+            <div>
+                <section class="settings-section">
+                    <h2>
+                        Captioning
+                    </h2>
+                    <div class="field ">
+                        <label for="caption-default-model">
+                            Default model
+                        </label>
+                        <select id="caption-default-model">
+                            <option value="local">Local Qwen3-VL (CPU, no API key)</option>
+                            <option value="gemini">
+                                Gemini
+                            </option>
+                            <option value="grok">
+                                Grok
+                            </option>
+                            <option value="openai">
+                                OpenAI
+                            </option>
+                            <option value="claude">
+                                Claude
+                            </option>
+                            <option value="vllm">
+                                vLLM OpenAI compatible
+                            </option>
+                        </select>
+                    </div>
+                    <div class="field ">
+                        <label for="setting-max-caption-len">
+                            Maximum caption length (words)
+                        </label>
+                        <input type="number" id="setting-max-caption-len" value="50" min="5" max="200">
+                    </div>
+                    <div class="field field-wide">
+                        <label for="caption-system-prompt">
+                            System prompt
+                        </label>
+                        <textarea id="caption-system-prompt">
+                        </textarea>
+                    </div>
+                </section>
+                <section class="settings-section">
+                    <h2>
+                        TagPilot provider credentials
+                    </h2>
+                    <div class="field">
+                        <label for="api-key-gemini">
+                            Gemini
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="password" id="api-key-gemini">
+                                <button type="button" class="icon-button reveal-key" data-key="gemini" aria-label="Show Gemini API key">
+                                    <span class="icon" aria-hidden="true" style="--icon:var(--i-eye)">
+                                    </span>
+                                </button>
+                            </div>
+                            <small data-key-status="gemini">
+                                Not loaded
+                            </small>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="api-key-grok">
+                            Grok
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="password" id="api-key-grok">
+                                <button type="button" class="icon-button reveal-key" data-key="grok" aria-label="Show Grok API key">
+                                    <span class="icon" aria-hidden="true" style="--icon:var(--i-eye)">
+                                    </span>
+                                </button>
+                            </div>
+                            <small data-key-status="grok">
+                                Not loaded
+                            </small>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="api-key-openai">
+                            OpenAI
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="password" id="api-key-openai">
+                                <button type="button" class="icon-button reveal-key" data-key="openai" aria-label="Show OpenAI API key">
+                                    <span class="icon" aria-hidden="true" style="--icon:var(--i-eye)">
+                                    </span>
+                                </button>
+                            </div>
+                            <small data-key-status="openai">
+                                Not loaded
+                            </small>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="api-key-claude">
+                            Claude
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="password" id="api-key-claude">
+                                <button type="button" class="icon-button reveal-key" data-key="claude" aria-label="Show Claude API key">
+                                    <span class="icon" aria-hidden="true" style="--icon:var(--i-eye)">
+                                    </span>
+                                </button>
+                            </div>
+                            <small data-key-status="claude">
+                                Not loaded
+                            </small>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="api-key-vllm">
+                            vLLM
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="password" id="api-key-vllm" placeholder="sk-pod-id">
+                                <button type="button" class="icon-button reveal-key" data-key="vllm" aria-label="Show vLLM API key">
+                                    <span class="icon" aria-hidden="true" style="--icon:var(--i-eye)">
+                                    </span>
+                                </button>
+                            </div>
+                            <small data-key-status="vllm">
+                                Not loaded
+                            </small>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="api-key-deepdanbooru">
+                            DeepDanbooru
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="text" id="api-key-deepdanbooru" disabled value="No key required">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="api-key-wd14">
+                            WD1.4
+                        </label>
+                        <div>
+                            <div class="key-input">
+                                <input type="password" id="api-key-wd14">
+                                <button type="button" class="icon-button reveal-key" data-key="wd14" aria-label="Show WD1.4 API key">
+                                    <span class="icon" aria-hidden="true" style="--icon:var(--i-eye)">
+                                    </span>
+                                </button>
+                            </div>
+                            <small data-key-status="wd14">
+                                Not loaded
+                            </small>
+                        </div>
+                    </div>
+                    <p class="hint">
+                        Keys entered here are kept only for this session. Configured server credentials are also supported.
+                    </p>
+                </section>
+            </div>
+        </div>
+        <footer class="workspace-footer">
+            <p class="hint">
+                Changes apply when you save.
+            </p>
+            <div class="actions">
+                <button type="button" id="cancel-settings" class="">
+                    Cancel
+                </button>
+                <button type="button" id="saveSettings" class="primary">
+                    Save settings
+                </button>
+            </div>
+        </footer>
+    </section>
+    <div id="notification" class="hidden notification" role="status">
+        <p id="notification-text">
+        </p>
+    </div>
+    <div id="loader" class="overlay hidden" role="status">
+        <div class="dialog">
+            <p id="loader-text">
+                Processing...
+            </p>
+        </div>
+    </div>
+    <div id="tag-settings-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tag-dialog-title">
+        <div class="dialog">
+            <div id="tag-settings-config">
+                <button type="button" id="close-tagging" class="dialog-close" aria-label="Close tag options">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-x)">
+                    </span>
+                </button>
+                <h2 id="tag-dialog-title">
+                    Tag all images
+                </h2>
+                <p class="subtitle">
+                    Choose how to handle existing tags or captions.
+                </p>
+                <p id="tag-batch-summary" class="hint">
+                </p>
+                <fieldset>
+                    <legend class="sr-only">
+                        Existing text
+                    </legend>
+                    <label class="radio-option">
+                        <input type="radio" name="tag-mode" value="ignore" checked>
+                        <span>
+                            <strong>
+                                Skip existing
+                            </strong>
+                            <small>
+                                Only process images with no text or just the trigger word.
+                            </small>
+                        </span>
                     </label>
-                    <input id="image-upload" type="file" class="hidden" multiple accept="image/png, image/jpeg, image/webp">
-                </div>
-                <div>
-                    <label for="zip-upload" class="w-full h-full flex flex-col items-center justify-center p-6 bg-gray-700 hover:bg-indigo-600 border-2 border-dashed border-gray-500 rounded-lg cursor-pointer transition-all">
-                        <svg class="w-10 h-10 mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                        <span class="font-semibold">Upload ZIP Dataset</span>
-                        <span class="text-sm text-gray-400">.zip file with images and .txt files</span>
+                    <label class="radio-option">
+                        <input type="radio" name="tag-mode" value="append">
+                        <span>
+                            <strong>
+                                Append
+                            </strong>
+                            <small>
+                                Add new tags to the existing tags.
+                            </small>
+                        </span>
                     </label>
-                    <input id="zip-upload" type="file" class="hidden" accept=".zip">
+                    <label class="radio-option">
+                        <input type="radio" name="tag-mode" value="overwrite">
+                        <span>
+                            <strong>
+                                Overwrite
+                            </strong>
+                            <small>
+                                Replace the existing tags or caption.
+                            </small>
+                        </span>
+                    </label>
+                </fieldset>
+                <div class="batch-details">
+                    <p id="tag-batch-details" class="hint">
+                    </p>
+                    <button type="button" class="text-button batch-edit-settings">
+                        Edit TagPilot settings
+                    </button>
+                </div>
+                <div class="dialog-actions">
+                    <button type="button" id="cancel-tagging-btn" class="">
+                        Cancel
+                    </button>
+                    <button type="button" id="start-tagging-btn" class="primary">
+                        Start tagging
+                    </button>
                 </div>
             </div>
-        </div>
-
-        <div id="tagger-section" class="hidden">
-            <div class="bg-gray-800 p-4 rounded-lg shadow-lg mb-6 flex flex-col gap-4">
-                <div class="flex flex-col sm:flex-row justify-between items-center gap-4 flex-wrap">
-                    <h2 class="text-2xl font-semibold text-white">2. Edit Tags</h2>
-                    <div class="flex items-center gap-4 flex-wrap justify-center w-full sm:w-auto">
-                        <button id="reset-button" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors shadow-md">
-                            Reset All
-                        </button>
-                        <button id="clear-tags-button" class="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-4 rounded-lg transition-colors shadow-md">
-                            Clear Tags/Captions
-                        </button>
-                        <div class="relative flex items-center">
-                            <span id="trigger-word-label" class="absolute left-3 text-gray-400 text-sm">Trigger Word:</span>
-                            <input type="text" id="trigger-word-input" placeholder="e.g. ohwx man" class="bg-gray-700 border border-gray-600 rounded-md py-2 pl-24 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-40 sm:w-48">
-                        </div>
-                        <div class="relative flex items-center">
-                            <span id="dataset-name-label" class="absolute left-3 text-gray-400 text-sm">Dataset Name:</span>
-                            <input type="text" id="dataset-name-input" placeholder="filename" class="bg-gray-700 border border-gray-600 rounded-md py-2 pl-28 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-40 sm:w-48">
-                        </div>
-                        <button id="tag-all-button" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded-lg transition-colors shadow-md">Tag All</button>
-                        <button id="caption-all-button" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-colors shadow-md">Caption All</button>
-                        <button id="export-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition-colors shadow-md">
-                            Export as ZIP
-                        </button>
+            <div id="tag-settings-progress" class="hidden" role="status">
+                <h2>
+                    Tag all images
+                </h2>
+                <p>
+                    Processing your dataset…
+                </p>
+                <div class="progress-track">
+                    <div id="tag-progress-bar" class="progress-bar" style="width:0%">
                     </div>
                 </div>
-            </div>
-
-            <div id="tag-viewer-section" class="bg-gray-800 rounded-lg shadow-lg mb-6 overflow-hidden hidden">
-                <div id="tag-viewer-header" class="p-4 bg-gray-750 flex justify-between items-center cursor-pointer hover:bg-gray-700 transition-colors border-b border-gray-700">
-                    <div class="flex items-center gap-3">
-                        <h3 class="text-lg font-semibold text-white">Tag Viewer</h3>
-                        <span id="total-tags-badge" class="bg-indigo-900 text-indigo-200 text-xs px-2 py-1 rounded-full font-mono">0 tags</span>
-                    </div>
-                    <svg id="tag-viewer-arrow" class="w-5 h-5 text-gray-400 rotate-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                </div>
-                <div id="tag-viewer-content" class="collapsible-content bg-gray-800">
-                    <div id="tag-viewer-list" class="p-4 flex flex-wrap gap-2">
-                    </div>
-                </div>
-            </div>
-
-            <div id="image-grid" class="grid grid-cols-1 gap-6"></div>
-            <div id="placeholder" class="text-center py-20 bg-gray-800 rounded-lg">
-                <svg class="mx-auto h-12 w-12 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                </svg>
-                <h3 class="mt-2 text-sm font-medium text-gray-300">No images loaded</h3>
-                <p class="mt-1 text-sm text-gray-500">Upload some photos or a ZIP file to get started.</p>
-            </div>
-        </div>
-
-        <div id="loader" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50">
-            <div class="flex flex-col items-center">
-                <svg class="animate-spin h-10 w-10 text-white mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <p id="loader-text" class="text-white text-lg">Processing ZIP file...</p>
-            </div>
-        </div>
-
-        <div id="tag-settings-modal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4">
-            <div class="bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6 border border-gray-700">
-                <div id="tag-settings-config">
-                    <h3 class="text-xl font-bold text-white mb-4">Tagging Settings</h3>
-                    <div class="mb-6">
-                        <label class="block text-gray-400 text-sm mb-2">If tags exist:</label>
-                        <div class="space-y-2">
-                            <label class="flex items-center space-x-3 cursor-pointer">
-                                <input type="radio" name="tag-mode" value="ignore" checked class="form-radio text-indigo-600 h-4 w-4 bg-gray-900 border-gray-600 focus:ring-indigo-500">
-                                <span class="text-gray-300">Ignore (Skip already tagged images)</span>
-                            </label>
-                            <label class="flex items-center space-x-3 cursor-pointer">
-                                <input type="radio" name="tag-mode" value="append" class="form-radio text-indigo-600 h-4 w-4 bg-gray-900 border-gray-600 focus:ring-indigo-500">
-                                <span class="text-gray-300">Append (Add new to existing)</span>
-                            </label>
-                            <label class="flex items-center space-x-3 cursor-pointer">
-                                <input type="radio" name="tag-mode" value="overwrite" class="form-radio text-indigo-600 h-4 w-4 bg-gray-900 border-gray-600 focus:ring-indigo-500">
-                                <span class="text-gray-300">Overwrite (Replace existing)</span>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="flex justify-end gap-3">
-                        <button id="cancel-tagging-btn" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors">Cancel</button>
-                        <button id="start-tagging-btn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded transition-colors">Start</button>
-                    </div>
-                </div>
-                <div id="tag-settings-progress" class="hidden text-center">
-                    <h3 class="text-xl font-bold text-white mb-2">Auto-Tagging in Progress...</h3>
-                    <p class="text-gray-400 mb-4">Please wait while TagPilot processes your images.</p>
-                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2 overflow-hidden">
-                        <div id="tag-progress-bar" class="bg-teal-500 h-4 rounded-full transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                    <p id="tag-progress-text" class="text-sm text-gray-300 mb-6">0 / 0</p>
-                    <button id="stop-tagging-btn" class="px-6 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded transition-colors">Stop</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="caption-settings-modal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4">
-            <div class="bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6 border border-gray-700">
-                <div id="caption-settings-config">
-                    <h3 class="text-xl font-bold text-white mb-4">Caption Settings</h3>
-                    <div class="mb-4">
-                        <label class="block text-gray-400 text-sm mb-2">If text exists:</label>
-                        <div class="space-y-2">
-                            <label class="flex items-center space-x-3 cursor-pointer">
-                                <input type="radio" name="caption-mode" value="ignore" checked class="form-radio text-purple-600 h-4 w-4 bg-gray-900 border-gray-600 focus:ring-purple-500">
-                                <span class="text-gray-300">Ignore (Skip)</span>
-                            </label>
-                            <label class="flex items-center space-x-3 cursor-pointer">
-                                <input type="radio" name="caption-mode" value="append" class="form-radio text-purple-600 h-4 w-4 bg-gray-900 border-gray-600 focus:ring-purple-500">
-                                <span class="text-gray-300">Append (Add to end)</span>
-                            </label>
-                            <label class="flex items-center space-x-3 cursor-pointer">
-                                <input type="radio" name="caption-mode" value="overwrite" class="form-radio text-purple-600 h-4 w-4 bg-gray-900 border-gray-600 focus:ring-purple-500">
-                                <span class="text-gray-300">Overwrite (Replace)</span>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="flex justify-end gap-3">
-                        <button id="cancel-captioning-btn" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors">Cancel</button>
-                        <button id="start-captioning-btn" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded transition-colors">Start</button>
-                    </div>
-                </div>
-                <div id="caption-settings-progress" class="hidden text-center">
-                    <h3 class="text-xl font-bold text-white mb-2">Auto-Captioning...</h3>
-                    <p class="text-gray-400 mb-4">TagPilot is writing descriptions for your images.</p>
-                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2 overflow-hidden">
-                        <div id="caption-progress-bar" class="bg-purple-500 h-4 rounded-full transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                    <p id="caption-progress-text" class="text-sm text-gray-300 mb-6">0 / 0</p>
-                    <button id="stop-captioning-btn" class="px-6 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded transition-colors">Stop</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="preview-modal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4">
-            <img id="preview-image" src="" class="max-w-full max-h-full object-contain rounded-lg">
-            <button id="preview-crop" class="absolute top-4 right-20 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-lg">Crop</button>
-            <button id="preview-close" class="absolute top-4 right-4 text-white text-4xl font-bold">&times;</button>
-        </div>
-
-        <div id="crop-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-90 flex flex-col items-center justify-center z-50 p-4">
-            <div class="w-full max-w-4xl h-4/5">
-                <img id="crop-image" src="" class="max-w-full max-h-full">
-            </div>
-            <div class="mt-4 flex gap-4">
-                <button id="crop-save" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg">Save Crop</button>
-                <button id="crop-cancel" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-6 rounded-lg">Cancel</button>
+                <p id="tag-progress-text">
+                    0 / 0
+                </p>
+                <button type="button" id="stop-tagging-btn" class="danger">
+                    Stop
+                </button>
             </div>
         </div>
     </div>
-
+    <div id="caption-settings-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="caption-dialog-title">
+        <div class="dialog">
+            <div id="caption-settings-config">
+                <button type="button" id="close-captioning" class="dialog-close" aria-label="Close caption options">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-x)">
+                    </span>
+                </button>
+                <h2 id="caption-dialog-title">
+                    Caption all images
+                </h2>
+                <p class="subtitle">
+                    Choose how to handle existing tags or captions.
+                </p>
+                <p id="caption-batch-summary" class="hint">
+                </p>
+                <fieldset>
+                    <legend class="sr-only">
+                        Existing text
+                    </legend>
+                    <label class="radio-option">
+                        <input type="radio" name="caption-mode" value="ignore" checked>
+                        <span>
+                            <strong>
+                                Skip existing
+                            </strong>
+                            <small>
+                                Only process images with no text or just the trigger word.
+                            </small>
+                        </span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="caption-mode" value="append">
+                        <span>
+                            <strong>
+                                Append
+                            </strong>
+                            <small>
+                                Add new caption text after existing text.
+                            </small>
+                        </span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="caption-mode" value="overwrite">
+                        <span>
+                            <strong>
+                                Overwrite
+                            </strong>
+                            <small>
+                                Replace the existing tags or caption.
+                            </small>
+                        </span>
+                    </label>
+                </fieldset>
+                <div class="batch-details">
+                    <p id="caption-batch-details" class="hint">
+                    </p>
+                    <button type="button" class="text-button batch-edit-settings">
+                        Edit TagPilot settings
+                    </button>
+                </div>
+                <div class="dialog-actions">
+                    <button type="button" id="cancel-captioning-btn" class="">
+                        Cancel
+                    </button>
+                    <button type="button" id="start-captioning-btn" class="primary">
+                        Start captioning
+                    </button>
+                </div>
+            </div>
+            <div id="caption-settings-progress" class="hidden" role="status">
+                <h2>
+                    Caption all images
+                </h2>
+                <p>
+                    Processing your dataset…
+                </p>
+                <div class="progress-track">
+                    <div id="caption-progress-bar" class="progress-bar" style="width:0%">
+                    </div>
+                </div>
+                <p id="caption-progress-text">
+                    0 / 0
+                </p>
+                <button type="button" id="stop-captioning-btn" class="danger">
+                    Stop
+                </button>
+            </div>
+        </div>
+    </div>
+    <div id="preview-modal" class="overlay hidden preview" role="dialog" aria-modal="true" aria-label="Image preview">
+        <div class="preview-toolbar">
+            <p id="preview-status" aria-live="polite">
+            </p>
+            <div class="actions">
+                <button type="button" id="preview-crop" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-crop)">
+                    </span>
+                    Crop
+                </button>
+                <button type="button" id="preview-close" class="">
+                    <span class="icon" aria-hidden="true" style="--icon:var(--i-x)">
+                    </span>
+                    Close
+                </button>
+            </div>
+        </div>
+        <img id="preview-image" alt="">
+        <nav class="preview-navigation" aria-label="Preview images">
+            <button type="button" id="preview-prev" class="">
+                <span class="icon" aria-hidden="true" style="--icon:var(--i-chevron-left)">
+                </span>
+                Previous
+            </button>
+            <span>
+                Use left and right arrow keys
+            </span>
+            <button type="button" id="preview-next" class="">
+                <span class="icon" aria-hidden="true" style="--icon:var(--i-chevron-right)">
+                </span>
+                Next
+            </button>
+        </nav>
+    </div>
+    <div id="crop-modal" class="overlay hidden crop" role="dialog" aria-modal="true" aria-label="Crop image">
+        <div class="crop-canvas">
+            <img id="crop-image" alt="Image to crop">
+        </div>
+        <div class="actions">
+            <button type="button" id="crop-save" class="primary">
+                Save crop
+            </button>
+            <button type="button" id="crop-cancel" class="">
+                Cancel
+            </button>
+        </div>
+    </div>
+    <script>
+/* One private browser draft. Workspace files change only when the user saves. */
+function createTagPilotDraftStore() {
+    let database, files = new Map(), queue = Promise.resolve();
+    const completed = transaction => new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error || new Error('Browser draft could not be saved.'));
+        transaction.onerror = () => {}; // onabort reports the final transaction failure.
+    });
+    const value = request => new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    return {
+        async open() {
+            if (!navigator.locks) throw new Error('Draft recovery needs a secure browser connection (HTTPS or localhost).');
+            await new Promise((resolve, reject) => {
+                navigator.locks.request('tagpilot-draft', {ifAvailable: true}, lock => {
+                    if (!lock) { reject(new Error('Another TagPilot tab is using draft recovery. Close it, then reload.')); return; }
+                    resolve();
+                    return new Promise(() => {}); // Released automatically when this page closes.
+                }).catch(reject);
+            });
+            const request = indexedDB.open('tagpilot-draft', 1);
+            request.onupgradeneeded = () => {
+                request.result.createObjectStore('draft');
+                request.result.createObjectStore('images');
+            };
+            database = await value(request);
+            const draft = await value(database.transaction('draft').objectStore('draft').get('current'));
+            if (!draft) return null;
+            const images = database.transaction('images').objectStore('images');
+            draft.items = await Promise.all(draft.items.map(async item => {
+                const file = await value(images.get(item.id));
+                if (!file) throw new Error('The browser draft is incomplete. Open your saved dataset instead.');
+                files.set(item.id, file);
+                return {...item, file};
+            }));
+            return draft;
+        },
+        save(snapshot) {
+            // Capture text now; a queued write must not pick up later edits or batch progress.
+            const items = snapshot.items.map(({id, tags, type, file}) => ({id, tags, type, file}));
+            const metadata = structuredClone({...snapshot, items: items.map(({file, ...item}) => item)});
+            queue = queue.catch(() => {}).then(async () => {
+                const transaction = database.transaction(['draft', 'images'], 'readwrite');
+                const done = completed(transaction), images = transaction.objectStore('images');
+                const next = new Map(items.map(item => [item.id, item.file]));
+                for (const id of files.keys()) if (!next.has(id)) images.delete(id);
+                for (const item of items) if (files.get(item.id) !== item.file) images.put(item.file, item.id);
+                transaction.objectStore('draft').put(metadata, 'current');
+                await done;
+                files = next;
+            });
+            return queue;
+        }
+    };
+}
+    </script>
     <script>
         let dataset = [];
+        let generationRecord = null;
+        let sessionTagModel = null;
+        let sessionCaptionModel = null;
+        const IMAGES_PER_PAGE = 50;
+        let currentPage = 0;
+        let previewReturnFocus = null;
+        let settingsScrollY = 0;
+        let notificationTimer = null;
         let currentTriggerWord = "";
         let isBatchProcessing = false;
+        let batchDraft = null, savedDraft = null, draftReady = false, draftWrites = 0, draftError = '', batchBusy = false, draftBypass = false;
+        const draftStore = createTagPilotDraftStore();
         let cropper = null;
         let currentCropItemId = null;
         let currentPreviewItemId = null;
@@ -420,9 +1132,9 @@ The final output MUST be a comma-separated list of tags. No comments, no 'Here i
 
 Expected outcome is a human-readable continuous text consisting of several sentences without the use of numbering or bullet points.`;
 
-        const TEXT_MODEL_IDS = ['gemini', 'grok', 'openai', 'claude', 'vllm'];
+        const TEXT_MODEL_IDS = ['local', 'gemini', 'grok', 'openai', 'claude', 'vllm'];
         const TAG_MODEL_IDS = [...TEXT_MODEL_IDS, 'deepdanbooru', 'wd14'];
-        const API_KEY_MODEL_IDS = [...TEXT_MODEL_IDS, 'wd14'];
+        const API_KEY_MODEL_IDS = [...TEXT_MODEL_IDS.filter(model => model !== 'local'), 'wd14'];
         const DEEPDANBOORU_API_BASE = 'https://hysts-deepdanbooru.hf.space/gradio_api';
         const VLLM_DEFAULT_MODEL = 'Qwen/Qwen3-8B';
         const VLLM_MODEL_PRESETS = [
@@ -463,6 +1175,15 @@ Expected outcome is a human-readable continuous text consisting of several sente
             vllm: document.getElementById('api-key-vllm'),
             wd14: document.getElementById('api-key-wd14')
         };
+        const apiKeys = Object.fromEntries(API_KEY_MODEL_IDS.map(model => [model, '']));
+        const legacyApiKeyStorageNames = ['geminiApiKey', 'grokApiKey', 'openaiApiKey', 'claudeApiKey', 'vllmApiKey', 'wd14ApiKey'];
+        legacyApiKeyStorageNames.forEach(name => {
+            try {
+                localStorage.removeItem(name);
+            } catch (e) {
+                // Browser storage can be disabled.
+            }
+        });
         const vllmEndpointInput = document.getElementById('vllm-endpoint');
         const vllmModelPresetSelect = document.getElementById('vllm-model-preset');
         const vllmModelTypeInput = document.getElementById('vllm-model-type');
@@ -477,14 +1198,14 @@ Expected outcome is a human-readable continuous text consisting of several sente
         const placeholder = document.getElementById('placeholder');
         const taggerSection = document.getElementById('tagger-section');
         const exportButton = document.getElementById('export-button');
+        const saveWorkspaceButton = document.getElementById('save-workspace-button');
+        const saveTrainingButton = document.getElementById('save-training-button');
         const resetButton = document.getElementById('reset-button');
         const clearTagsButton = document.getElementById('clear-tags-button');
         const tagAllButton = document.getElementById('tag-all-button');
         const captionAllButton = document.getElementById('caption-all-button');
         const datasetNameInput = document.getElementById('dataset-name-input');
         const triggerWordInput = document.getElementById('trigger-word-input');
-        const datasetNameLabel = document.getElementById('dataset-name-label');
-        const triggerWordLabel = document.getElementById('trigger-word-label');
 
         const loader = document.getElementById('loader');
         const loaderText = document.getElementById('loader-text');
@@ -534,6 +1255,25 @@ Expected outcome is a human-readable continuous text consisting of several sente
         // Event listeners
         settingsIcon.addEventListener('click', openSettings);
         closeSettingsBtn.addEventListener('click', closeSettings);
+        document.getElementById('back-settings').addEventListener('click', closeSettings);
+        document.getElementById('cancel-settings').addEventListener('click', closeSettings);
+        document.getElementById('add-photos').addEventListener('click', () => imageUpload.click());
+        document.getElementById('import-zip').addEventListener('click', () => zipUpload.click());
+        document.getElementById('page-prev').addEventListener('click', () => changePage(-1));
+        document.getElementById('page-next').addEventListener('click', () => changePage(1));
+        document.getElementById('preview-prev').addEventListener('click', () => navigatePreview(-1));
+        document.getElementById('preview-next').addEventListener('click', () => navigatePreview(1));
+        document.querySelectorAll('.reveal-key').forEach(button => button.addEventListener('click', () => {
+            const input = apiKeyInputs[button.dataset.key];
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${button.dataset.key} API key`);
+        }));
+        document.querySelectorAll('.batch-edit-settings').forEach(button => button.addEventListener('click', () => {
+            closeTagSettings();
+            closeCaptionSettings();
+            openSettings();
+        }));
         saveSettingsBtn.addEventListener('click', saveSettings);
         Object.values(apiKeyInputs).forEach(input => input.addEventListener('input', updateSettingsFields));
         vllmModelPresetSelect.addEventListener('change', applyVllmModelPreset);
@@ -542,36 +1282,77 @@ Expected outcome is a human-readable continuous text consisting of several sente
         imageUpload.addEventListener('change', handleImageUpload);
         zipUpload.addEventListener('change', handleZipUpload);
         exportButton.addEventListener('click', handleExport);
+        saveWorkspaceButton.addEventListener('click', () => handleSaveToWorkspace());
+        saveTrainingButton.hidden = window.parent === window;
+        saveTrainingButton.addEventListener('click', () => handleSaveToWorkspace(true));
         resetButton.addEventListener('click', handleReset);
         clearTagsButton.addEventListener('click', handleClearTags);
         tagAllButton.addEventListener('click', openTagSettings);
         captionAllButton.addEventListener('click', openCaptionSettings);
-        startTaggingBtn.addEventListener('click', startBatchTagging);
+        startTaggingBtn.addEventListener('click', () => startBatchTagging());
         cancelTaggingBtn.addEventListener('click', closeTagSettings);
+        document.getElementById('close-tagging').addEventListener('click', closeTagSettings);
         stopTaggingBtn.addEventListener('click', stopBatchProcessing);
-        startCaptioningBtn.addEventListener('click', startBatchCaptioning);
+        startCaptioningBtn.addEventListener('click', () => startBatchCaptioning());
         cancelCaptioningBtn.addEventListener('click', closeCaptionSettings);
+        document.getElementById('close-captioning').addEventListener('click', closeCaptionSettings);
         stopCaptioningBtn.addEventListener('click', stopBatchProcessing);
         previewClose.addEventListener('click', hidePreview);
         previewCropButton.addEventListener('click', cropPreviewImage);
-        triggerWordInput.addEventListener('input', handleTriggerWordInput);
-        datasetNameInput.addEventListener('input', updateInputPrefixLabels);
-        updateInputPrefixLabels();
+        triggerWordInput.addEventListener('input', handleTriggerWordChange);
+        datasetNameInput.addEventListener('input', () => { void saveBrowserDraft(); });
+        document.getElementById('draft-restore').onclick = restoreBrowserDraft;
+        document.getElementById('draft-discard').onclick = () => {
+            if (!confirm('Discard the recovered browser draft? Saved workspace files will not change.')) return;
+            savedDraft = null; draftReady = true; void saveBrowserDraft();
+        };
+        document.getElementById('draft-resume').onclick = () => {
+            if (batchDraft?.kind === 'tags') { openTagSettings(); void startBatchTagging(batchDraft); }
+            else if (batchDraft) { openCaptionSettings(); void startBatchCaptioning(batchDraft); }
+        };
+        document.getElementById('draft-without').onclick = () => {
+            draftBypass = true; draftReady = true; showDraftStatus();
+        };
+        window.addEventListener('beforeunload', event => {
+            if (dataset.length && (draftWrites || draftError || draftBypass)) { event.preventDefault(); event.returnValue = ''; }
+        });
         tagViewerHeader.addEventListener('click', () => {
             tagViewerContent.classList.toggle('expanded');
             tagViewerArrow.classList.toggle('expanded');
+            tagViewerHeader.setAttribute('aria-expanded', String(tagViewerContent.classList.contains('expanded')));
         });
         previewModal.addEventListener('click', (e) => e.target === previewModal && hidePreview());
-        document.addEventListener('keydown', (e) => {
+        document.addEventListener('keydown', handleDialogKeydown);
+
+        function handleDialogKeydown(e) {
+            const dialog = [cropModal, previewModal, tagSettingsModal, captionSettingsModal]
+                .find(element => element.style.display === 'flex');
             if (e.key === 'Escape') {
-                hidePreview();
-                cancelCrop();
-                if (!isBatchProcessing) {
-                    closeTagSettings();
-                    closeCaptionSettings();
+                if (dialog === cropModal) cancelCrop();
+                else if (dialog === previewModal) hidePreview();
+                else if (!isBatchProcessing && dialog === tagSettingsModal) closeTagSettings();
+                else if (!isBatchProcessing && dialog === captionSettingsModal) closeCaptionSettings();
+                else if (settingsModal.style.display === 'block') closeSettings();
+                return;
+            }
+            if (!dialog) return;
+            if (e.key === 'Tab') {
+                const controls = [...dialog.querySelectorAll('button:not(:disabled), input, select, textarea, [tabindex="0"]')]
+                    .filter(element => element.getClientRects().length);
+                const first = controls[0], last = controls[controls.length - 1];
+                if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+                    e.preventDefault(); last?.focus();
+                } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+                    e.preventDefault(); first?.focus();
                 }
             }
-        });
+            if (dialog !== previewModal || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (e.target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                navigatePreview(e.key === 'ArrowLeft' ? -1 : 1);
+            }
+        }
         cropSaveButton.addEventListener('click', saveCrop);
         cropCancelButton.addEventListener('click', cancelCrop);
 
@@ -585,6 +1366,7 @@ Expected outcome is a human-readable continuous text consisting of several sente
         }
 
         function getSavedTagModel() {
+            if (sessionTagModel) return sessionTagModel;
             const saved = localStorage.getItem('tagModel');
             if (isTagModel(saved)) return saved;
             const legacy = localStorage.getItem('selectedModel');
@@ -593,6 +1375,7 @@ Expected outcome is a human-readable continuous text consisting of several sente
         }
 
         function getSavedCaptionModel() {
+            if (sessionCaptionModel) return sessionCaptionModel;
             const saved = localStorage.getItem('captionModel');
             if (isCaptionModel(saved)) return saved;
             const legacy = localStorage.getItem('selectedModel');
@@ -605,16 +1388,12 @@ Expected outcome is a human-readable continuous text consisting of several sente
             return saved === 'freeform' || Object.prototype.hasOwnProperty.call(CROP_ASPECT_RATIOS, saved) ? saved : 'freeform';
         }
 
-        function getProviderKeyStorageName(model) {
-            return model === 'wd14' ? 'wd14ApiKey' : `${model}ApiKey`;
-        }
-
         function updateSettingsFields() {
             API_KEY_MODEL_IDS.forEach(model => {
                 const status = document.querySelector(`[data-key-status='${model}']`);
                 if (!status) return;
-                const hasKey = Boolean(apiKeyInputs[model]?.value.trim());
-                status.textContent = hasKey ? 'Saved' : 'Not saved';
+                const hasKey = Boolean(apiKeys[model] || apiKeyInputs[model]?.value.trim());
+                status.textContent = hasKey ? 'Loaded' : 'Not loaded';
                 status.classList.toggle('text-teal-400', hasKey);
                 status.classList.toggle('text-gray-500', !hasKey);
             });
@@ -635,9 +1414,6 @@ Expected outcome is a human-readable continuous text consisting of several sente
             ddThreshold.value = localStorage.getItem('ddThreshold') || '0.5';
             wdGeneralThresh.value = localStorage.getItem('wdGeneralThresh') || '0.35';
             wdCharThresh.value = localStorage.getItem('wdCharThresh') || '0.85';
-            API_KEY_MODEL_IDS.forEach(model => {
-                apiKeyInputs[model].value = localStorage.getItem(getProviderKeyStorageName(model)) || '';
-            });
             updateSettingsFields();
         }
 
@@ -653,20 +1429,37 @@ Expected outcome is a human-readable continuous text consisting of several sente
         }
 
         function openSettings() {
-            settingsModal.style.display = 'flex';
+            settingsScrollY = window.scrollY;
             loadSettingsValues();
+            document.getElementById('workspace').hidden = true;
+            settingsModal.style.display = 'block';
+            window.scrollTo(0, 0);
+            document.getElementById('settings-title').focus();
         }
 
         function closeSettings() {
+            if (settingsModal.style.display === 'none') return;
+            loadSettingsValues();
+            API_KEY_MODEL_IDS.forEach(model => {
+                apiKeyInputs[model].value = apiKeys[model];
+                apiKeyInputs[model].type = 'password';
+                document.querySelector(`[data-key='${model}']`).setAttribute('aria-label', `Show ${model} API key`);
+            });
+            updateSettingsFields();
             settingsModal.style.display = 'none';
+            document.getElementById('workspace').hidden = false;
+            settingsIcon.focus({ preventScroll: true });
+            window.scrollTo(0, settingsScrollY);
         }
 
         function saveSettings() {
+            sessionTagModel = tagDefaultModel.value;
+            sessionCaptionModel = captionDefaultModel.value;
             localStorage.setItem('tagModel', tagDefaultModel.value);
             localStorage.setItem('captionModel', captionDefaultModel.value);
             localStorage.setItem('selectedModel', tagDefaultModel.value);
             API_KEY_MODEL_IDS.forEach(model => {
-                localStorage.setItem(getProviderKeyStorageName(model), apiKeyInputs[model].value.trim());
+                apiKeys[model] = apiKeyInputs[model].value.trim();
             });
             localStorage.setItem('settingMaxTags', settingMaxTags.value);
             localStorage.setItem('settingMaxCaptionLen', settingMaxCaptionLen.value);
@@ -687,7 +1480,7 @@ Expected outcome is a human-readable continuous text consisting of several sente
         function getTagModel() { return isTagModel(tagDefaultModel.value) ? tagDefaultModel.value : getSavedTagModel(); }
         function getCaptionModel() { return isCaptionModel(captionDefaultModel.value) ? captionDefaultModel.value : getSavedCaptionModel(); }
         function getModel() { return getTagModel(); }
-        function getApiKey(model = getModel()) { return localStorage.getItem(getProviderKeyStorageName(model)) || ''; }
+        function getApiKey(model = getModel()) { return apiKeys[model] || apiKeyInputs[model]?.value.trim() || ''; }
         function getWDKey() { return getApiKey('wd14'); }
         function getVllmModelType() { return localStorage.getItem('vllmModelType') || VLLM_DEFAULT_MODEL; }
 
@@ -838,6 +1631,7 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         const TEXT_PROVIDERS = {
+            local: { name: 'Local Qwen3-VL (CPU)' },
             gemini: {
                 name: 'Gemini',
                 async request({ apiKey, promptText, imageData, imageMimeType }) {
@@ -957,6 +1751,20 @@ Limit the caption to ${maxWords} words or fewer.`;
             return data;
         }
 
+        async function parseResponseError(response) {
+            const responseText = await response.text();
+            if (!responseText) return response.statusText || 'Request failed';
+
+            try {
+                const responseData = JSON.parse(responseText);
+                if (typeof responseData.error === 'string') return responseData.error;
+                if (typeof responseData.error?.message === 'string') return responseData.error.message;
+                if (typeof responseData.message === 'string') return responseData.message;
+            } catch (_) {}
+
+            return responseText;
+        }
+
         function getDeepDanbooruThreshold() {
             const threshold = parseFloat(localStorage.getItem('ddThreshold') || '0.5');
             if (!Number.isFinite(threshold)) return 0.5;
@@ -1052,8 +1860,21 @@ Limit the caption to ${maxWords} words or fewer.`;
             });
         }
 
-        async function generateImageText(imageFile, promptText, model = getModel()) {
+        async function generateImageText(imageFile, promptText, model = getModel(), mode = 'tags') {
             const imageMimeType = getImageMimeType(imageFile);
+
+            if (model === 'local') {
+                const form = new FormData();
+                form.append('image', imageFile);
+                form.append('provider', 'local');
+                form.append('mode', mode);
+                form.append('prompt', promptText);
+                const response = await fetch('/api/tagpilot/generate', {method: 'POST', body: form});
+                if (!response.ok) throw new Error(await parseResponseError(response));
+                const result = await response.json();
+                if (!result.text?.trim()) throw new Error('Local TagPilot returned no text');
+                return result.text.trim();
+            }
 
             if (model === 'deepdanbooru') {
                 return requestDeepDanbooru(imageFile, imageMimeType);
@@ -1102,15 +1923,15 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         async function generateCaption(imageFile, maxWords = getCaptionWordLimit(), model = getCaptionModel()) {
-            const caption = await generateImageText(imageFile, buildCaptionPrompt(maxWords), model);
+            const caption = await generateImageText(imageFile, buildCaptionPrompt(maxWords), model, 'caption');
             return trimCaptionToWordLimit(caption, maxWords);
         }
 
         function showNotification(text, duration = 3000) {
             notificationText.textContent = text;
-            notification.classList.remove('hidden', 'translate-x-full');
-            notification.classList.add('translate-x-0');
-            setTimeout(() => notification.classList.add('translate-x-full'), duration);
+            notification.classList.remove('hidden');
+            clearTimeout(notificationTimer);
+            notificationTimer = setTimeout(() => notification.classList.add('hidden'), duration);
         }
 
         function showLoader(text) {
@@ -1226,9 +2047,107 @@ Limit the caption to ${maxWords} words or fewer.`;
             return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
+        function base64ToFile(base64, filename, mimeType = 'application/octet-stream') {
+            const byteCharacters = atob(base64 || '');
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], { type: mimeType });
+            return new File([blob], filename, { type: mimeType });
+        }
+
+        function base64ToText(base64) {
+            const byteCharacters = atob(String(base64 || ''));
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            if (typeof TextDecoder !== 'undefined') {
+                return new TextDecoder('utf-8').decode(byteArray);
+            }
+            return byteCharacters;
+        }
+
+        async function loadDatasetFromServer(dsName) {
+            if (!dsName) return;
+
+            showLoader(`Loading dataset ${dsName}...`);
+            try {
+                clearFileObjectUrls();
+                const response = await fetch(`/api/tagpilot/load?name=${encodeURIComponent(dsName)}`);
+                if (!response.ok) {
+                    throw new Error(await parseResponseError(response));
+                }
+                const data = await response.json();
+                const files = Array.isArray(data?.files) ? data.files : [];
+                generationRecord = data.generation || null;
+                if (generationRecord?.spec?.trigger) {
+                    currentTriggerWord = generationRecord.preparation?.trigger ?? generationRecord.spec.trigger;
+                    triggerWordInput.value = currentTriggerWord;
+                    sessionTagModel = sessionCaptionModel = 'local';
+                    tagDefaultModel.value = captionDefaultModel.value = 'local';
+                }
+
+                const imageExtensions = ['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'];
+                const imageFiles = [];
+                const textFiles = new Map();
+
+                files.forEach(file => {
+                    const name = String(file?.name || '').trim();
+                    const baseName = name.replace(/\.[^/.]+$/, '');
+                    const lower = name.toLowerCase();
+                    if (lower.endsWith('.txt')) {
+                        textFiles.set(baseName, base64ToText(file?.b64).trim());
+                        return;
+                    }
+                    if (lower.endsWith('.caption') && !textFiles.has(baseName)) {
+                        textFiles.set(baseName, base64ToText(file?.b64).trim());
+                        return;
+                    }
+                    if (imageExtensions.some(ext => lower.endsWith(ext))) {
+                        imageFiles.push(file);
+                    }
+                });
+
+                nextDatasetItemId = 1;
+                dataset = [];
+                imageFiles.forEach(file => {
+                    try {
+                        const name = String(file?.name || '').trim();
+                        if (!name) return;
+                        const baseName = name.replace(/\.[^/.]+$/, '');
+                        const b64 = String(file?.b64 || '');
+                        const mimeType = String(file?.mime || 'application/octet-stream');
+                        const imageFile = base64ToFile(b64, name, mimeType);
+                        const tags = (textFiles.get(baseName) || currentTriggerWord || '').trim();
+                        const format = generationRecord?.preparation?.formats?.[name];
+                        dataset.push(createDatasetItem(imageFile, tags, format === 'tags' ? 'tags' : generationRecord ? 'caption' : 'tags'));
+                    } catch (error) {
+                        console.error('Failed to load item', file?.name, error);
+                    }
+                });
+
+                datasetNameInput.value = dsName;
+                render();
+                showNotification(`Loaded dataset ${dsName}`);
+            } catch (error) {
+                console.error(error);
+                showNotification("Failed to load dataset");
+            } finally {
+                hideLoader();
+            }
+        }
+
         async function handleImageUpload(event) {
-            const files = Array.from(event.target.files);
-            if (files.length === 0) return;
+            const selectedFiles = Array.from(event.target.files);
+            event.target.value = '';
+            const files = selectedFiles.filter(file => /\.(png|jpe?g|webp)$/i.test(file.name));
+            const sidecars = new Map(selectedFiles.filter(file => /\.txt$/i.test(file.name))
+                .map(file => [file.name.replace(/\.[^/.]+$/, ''), file]));
+            if (files.length === 0) return showNotification('Select photos, optionally with matching .txt files.');
             showLoader('Processing & checking for duplicates...');
 
             const existingHashes = new Set(await Promise.all(dataset.map(item => calculateFileHash(item.file))));
@@ -1248,7 +2167,9 @@ Limit the caption to ${maxWords} words or fewer.`;
                     finalFile = new File([file], newName, { type: 'image/jpeg' });
                 }
                 
-                let initialTags = currentTriggerWord ? currentTriggerWord : "";
+                const sidecar = sidecars.get(file.name.replace(/\.[^/.]+$/, ''));
+                let initialTags = sidecar ? (await sidecar.text()).trim() : '';
+                if (currentTriggerWord) initialTags = withTriggerWord(initialTags, currentTriggerWord);
                 newDatasetItems.push(createDatasetItem(finalFile, initialTags, 'tags'));
                 existingHashes.add(hash); 
             }
@@ -1264,6 +2185,7 @@ Limit the caption to ${maxWords} words or fewer.`;
 
         async function handleZipUpload(event) {
             const zipFile = event.target.files[0];
+            event.target.value = '';
             if (!zipFile) return;
 
             showLoader('Processing ZIP & checking for duplicates...');
@@ -1336,15 +2258,22 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         function handleReset() {
+            if (batchBusy) return showNotification('Stop the batch and wait for the current image before resetting.');
+            if (dataset.length && !confirm('Reset this session? Unsaved images, tags and captions will be discarded.')) return;
+            hidePreview();
+            cancelCrop();
+            currentPage = 0;
             clearFileObjectUrls();
             dataset = [];
+            generationRecord = null;
+            batchDraft = null;
+            sessionTagModel = sessionCaptionModel = null;
             nextDatasetItemId = 1;
             imageUpload.value = '';
             zipUpload.value = '';
             datasetNameInput.value = '';
             triggerWordInput.value = '';
             currentTriggerWord = '';
-            updateInputPrefixLabels();
             render();
         }
 
@@ -1358,16 +2287,21 @@ Limit the caption to ${maxWords} words or fewer.`;
             showNotification("Cleared all tags.");
         }
 
-        async function handleExport() {
-            if (dataset.length === 0) return showNotification("No images to export");
-
+        async function datasetArchive() {
             const zip = new JSZip();
             dataset.forEach(item => {
                 zip.file(item.file.name, item.file);
                 const txtName = item.file.name.replace(/\.[^/.]+$/, ".txt");
-                zip.file(txtName, item.tags);
+                if (!isBlankOrTriggerOnly(item.tags, currentTriggerWord)) zip.file(txtName, item.tags);
             });
-            const blob = await zip.generateAsync({type:"blob"});
+            if (generationRecord) zip.file('generation.json', JSON.stringify({...generationRecord,
+                preparation: {trigger: currentTriggerWord, formats: Object.fromEntries(dataset.map(item => [item.file.name, item.type]))}}, null, 2));
+            return zip.generateAsync({type:"blob"});
+        }
+
+        async function handleExport() {
+            if (dataset.length === 0) return showNotification("No images to export");
+            const blob = await datasetArchive();
             const url = createTransientObjectUrl(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -1377,21 +2311,33 @@ Limit the caption to ${maxWords} words or fewer.`;
             showNotification("Exported ZIP");
         }
 
-        function updateInputPrefixLabel(input, label) {
-            const hasValue = Boolean(input.value.trim());
-            label.style.visibility = hasValue ? 'hidden' : '';
-            label.style.opacity = hasValue ? '0' : '';
-            input.style.paddingLeft = hasValue ? '0.75rem' : '';
-        }
+        async function handleSaveToWorkspace(continueTraining = false) {
+            if (batchBusy) return showNotification('Wait for the current batch to finish or pause before saving.');
+            if (dataset.length === 0) return showNotification("No images to save");
+            if (continueTraining && dataset.some(item => isBlankOrTriggerOnly(item.tags, currentTriggerWord))) {
+                return showNotification('Add captions or tags to every image before continuing to training.');
+            }
 
-        function updateInputPrefixLabels() {
-            updateInputPrefixLabel(triggerWordInput, triggerWordLabel);
-            updateInputPrefixLabel(datasetNameInput, datasetNameLabel);
-        }
+            const name = datasetNameInput.value.trim() || 'dataset';
+            showLoader('Saving to /workspace/datasets...');
 
-        function handleTriggerWordInput(e) {
-            updateInputPrefixLabels();
-            handleTriggerWordChange(e);
+            try {
+                const form = new FormData();
+                form.append('file', await datasetArchive(), 'dataset.zip');
+                const response = await fetch(`/api/tagpilot/save?name=${encodeURIComponent(name)}`, {method: 'POST', body: form});
+                if (!response.ok) throw new Error(await parseResponseError(response));
+                const saved = await response.json();
+                datasetNameInput.value = saved.name;
+                await saveBrowserDraft();
+
+                showNotification(`Saved ${dataset.length} image(s) to /workspace/datasets`);
+                if (continueTraining) window.parent.postMessage({type: 'tagpilot:train', dataset: saved.name}, window.location.origin);
+            } catch (error) {
+                console.error('Save to workspace failed:', error);
+                showNotification('Save failed: ' + (error?.message || 'unknown error'));
+            } finally {
+                hideLoader();
+            }
         }
 
         function handleTriggerWordChange(e) {
@@ -1441,26 +2387,83 @@ Limit the caption to ${maxWords} words or fewer.`;
             if (dataset.length === 0) return showNotification("No images");
             tagSettingsConfig.classList.remove('hidden');
             tagSettingsProgress.classList.add('hidden');
+            updateBatchSummary('tag');
             tagSettingsModal.style.display = 'flex';
+            cancelTaggingBtn.focus();
         }
 
         function closeTagSettings() {
             tagSettingsModal.style.display = 'none';
+            tagAllButton.focus();
         }
 
         function openCaptionSettings() {
             if (dataset.length === 0) return showNotification("No images");
             captionSettingsConfig.classList.remove('hidden');
             captionSettingsProgress.classList.add('hidden');
+            updateBatchSummary('caption');
             captionSettingsModal.style.display = 'flex';
+            cancelCaptioningBtn.focus();
         }
 
         function closeCaptionSettings() {
             captionSettingsModal.style.display = 'none';
+            captionAllButton.focus();
+        }
+
+        function updateBatchSummary(kind) {
+            const model = kind === 'tag' ? tagDefaultModel : captionDefaultModel;
+            document.getElementById(`${kind}-batch-summary`).textContent = `${dataset.length} images · Model: ${model.selectedOptions[0].textContent}`;
+            const limit = kind === 'tag' ? `${getTagLimit()} tags` : `${getCaptionWordLimit()} words`;
+            document.getElementById(`${kind}-batch-details`).textContent = `Maximum length: ${limit}\nTrigger word: ${currentTriggerWord || 'None'}` +
+                (model.value === 'local' ? '\nRuns on this machine, without an API key. CPU processing can take several minutes per image.' : '');
+        }
+
+        function showDraftStatus() {
+            document.getElementById('draft-restore').hidden = !savedDraft;
+            document.getElementById('draft-discard').hidden = !savedDraft;
+            document.getElementById('draft-resume').hidden = !batchDraft || batchBusy || batchDraft.pending.length === 0;
+            document.getElementById('draft-without').hidden = !draftError || draftBypass || batchBusy;
+            document.getElementById('draft-status').textContent = draftBypass ? 'Recovery is off. Keep this page open and save or export before leaving.' : draftError || (savedDraft
+                ? `A draft of ${savedDraft.name || 'Untitled dataset'} is available. Restore it to recover edits and unfinished captions.`
+                : draftWrites ? 'Saving browser draft…' : batchDraft?.pending.length
+                    ? `${isBatchProcessing ? 'Captioning' : 'Paused'} · ${batchDraft.pending.length} images unfinished. ${batchDraft.error || ''}`
+                    : 'Browser draft saved. Review your captions, then save to workspace.');
+        }
+
+        async function saveBrowserDraft() {
+            if (draftBypass) return true;
+            if (!draftReady) return false;
+            draftWrites++; showDraftStatus();
+            try {
+                await draftStore.save({items: dataset, name: datasetNameInput.value, trigger: currentTriggerWord,
+                    generation: generationRecord, batch: batchDraft});
+                draftError = '';
+                return true;
+            } catch (error) {
+                draftError = 'Draft recovery unavailable: ' + error.message + ' Keep this page open and save or export your work.';
+                return false;
+            } finally { draftWrites--; showDraftStatus(); }
+        }
+
+        function restoreBrowserDraft() {
+            if (!savedDraft || (dataset.length && !confirm('Replace this browser session with the recovered draft? Workspace files will not change.'))) return;
+            clearFileObjectUrls();
+            dataset = savedDraft.items;
+            datasetNameInput.value = savedDraft.name;
+            currentTriggerWord = savedDraft.trigger;
+            triggerWordInput.value = currentTriggerWord;
+            generationRecord = savedDraft.generation;
+            batchDraft = savedDraft.batch;
+            nextDatasetItemId = Math.max(0, ...dataset.map(item => Number(item.id.replace('item-', '')) || 0)) + 1;
+            currentPage = 0; savedDraft = null; draftReady = true;
+            if (generationRecord) sessionTagModel = sessionCaptionModel = 'local';
+            render(); showDraftStatus();
         }
 
         function stopBatchProcessing() {
             isBatchProcessing = false;
+            showDraftStatus();
         }
 
         function shouldProcessBatchItem(item, mode) {
@@ -1472,37 +2475,61 @@ Limit the caption to ${maxWords} words or fewer.`;
             progressText.textContent = `${processed} / ${total}`;
         }
 
-        async function runBatchProcessing({ configPanel, progressPanel, progressBar, progressText, closeModal, completeMessage, processItem }) {
+        async function runBatchProcessing({ configPanel, progressPanel, progressBar, progressText, closeModal, completeMessage, processItem, batch }) {
+            if (batchBusy) return;
+            if (!draftReady) return showNotification('Restore or discard the previous draft before starting. If recovery is unavailable, close other TagPilot tabs and reload.');
+            if (batchDraft?.pending.length && batchDraft !== batch && !confirm('Start a new batch instead of resuming the unfinished one? Completed captions will stay in this draft.')) return;
+            batchBusy = true;
+            batchDraft = batch;
+            if (!await saveBrowserDraft()) { batchBusy = false; showDraftStatus(); return; }
             configPanel.classList.add('hidden');
             progressPanel.classList.remove('hidden');
             isBatchProcessing = true;
+            progressPanel.querySelector('button').focus();
 
             let processed = 0;
-            const total = dataset.length;
+            const errors = [];
+            const total = batch.pending.length;
             progressText.textContent = `0 / ${total}`;
             progressBar.style.width = '0%';
 
-            for (let i = 0; i < total && isBatchProcessing; i++) {
+            for (const id of [...batch.pending]) {
+                if (!isBatchProcessing) break;
+                const item = findDatasetItemById(id);
                 try {
-                    await processItem(dataset[i], i);
+                    if (item) await processItem(item);
+                    batch.pending = batch.pending.filter(pending => pending !== id);
+                    batch.error = '';
                 } catch (e) {
                     console.error(e);
+                    errors.push(e.message || String(e));
+                    batch.error = 'The last image failed. Check the selected provider before resuming.';
+                    isBatchProcessing = false;
                 }
+                if (!await saveBrowserDraft()) isBatchProcessing = false;
                 processed++;
                 updateBatchProgress(progressBar, progressText, processed, total);
             }
 
             renderTagViewer();
             isBatchProcessing = false;
+            batchBusy = false;
             closeModal();
-            showNotification(completeMessage);
+            showDraftStatus();
+            showNotification(errors.length ? `Paused: ${errors[0]}` : batch.pending.length ? 'Paused. Completed captions are kept; resume when ready.' : completeMessage, errors.length ? 12000 : 3000);
         }
 
-        async function startBatchTagging() {
-            const maxTags = getTagLimit();
-            const mode = document.querySelector('input[name="tag-mode"]:checked').value;
+        function newBatchDraft(kind, mode, limit, model, prompt) {
+            return {kind, mode, limit, model, prompt, pending: dataset.filter(item => shouldProcessBatchItem(item, mode)).map(item => item.id)};
+        }
+
+        async function startBatchTagging(recovered = null) {
+            const batch = recovered || newBatchDraft('tags', document.querySelector('input[name="tag-mode"]:checked').value,
+                getTagLimit(), getTagModel(), buildTagPrompt(getTagLimit()));
+            const {limit: maxTags, mode} = batch;
 
             await runBatchProcessing({
+                batch,
                 configPanel: tagSettingsConfig,
                 progressPanel: tagSettingsProgress,
                 progressBar: tagProgressBar,
@@ -1512,7 +2539,9 @@ Limit the caption to ${maxWords} words or fewer.`;
                 async processItem(item, index) {
                     if (!shouldProcessBatchItem(item, mode)) return;
 
-                    const newTags = await generateTags(item.file, maxTags);
+                    const before = item.tags;
+                    const newTags = await generateImageText(item.file, batch.prompt, batch.model, 'tags');
+                    if (item.tags !== before) return; // Keep edits made while the request was running.
                     let tags = parseTags(newTags);
                     if (mode === 'append') {
                         tags = mergeTags(item.tags, tags);
@@ -1530,11 +2559,13 @@ Limit the caption to ${maxWords} words or fewer.`;
             });
         }
 
-        async function startBatchCaptioning() {
-            const maxWords = getCaptionWordLimit();
-            const mode = document.querySelector('input[name="caption-mode"]:checked').value;
+        async function startBatchCaptioning(recovered = null) {
+            const batch = recovered || newBatchDraft('caption', document.querySelector('input[name="caption-mode"]:checked').value,
+                getCaptionWordLimit(), getCaptionModel(), buildCaptionPrompt(getCaptionWordLimit()));
+            const {limit: maxWords, mode} = batch;
 
             await runBatchProcessing({
+                batch,
                 configPanel: captionSettingsConfig,
                 progressPanel: captionSettingsProgress,
                 progressBar: captionProgressBar,
@@ -1544,8 +2575,11 @@ Limit the caption to ${maxWords} words or fewer.`;
                 async processItem(item, index) {
                     if (!shouldProcessBatchItem(item, mode)) return;
 
-                    const caption = await generateCaption(item.file, maxWords);
-                    let final = mode === 'overwrite' ? caption : (item.tags ? item.tags + " " + caption : caption);
+                    const before = item.tags;
+                    const caption = trimCaptionToWordLimit(await generateImageText(item.file, batch.prompt, batch.model, 'caption'), maxWords);
+                    if (item.tags !== before) return;
+                    let final = mode === 'append' && !isBlankOrTriggerOnly(item.tags, currentTriggerWord)
+                        ? item.tags + " " + caption : caption;
                     if (currentTriggerWord && !final.startsWith(currentTriggerWord)) final = currentTriggerWord + ", " + final;
                     item.tags = final;
                     item.type = 'caption';
@@ -1555,79 +2589,84 @@ Limit the caption to ${maxWords} words or fewer.`;
             });
         }
 
+        function pageBounds() {
+            const pages = Math.max(1, Math.ceil(dataset.length / IMAGES_PER_PAGE));
+            currentPage = Math.max(0, Math.min(currentPage, pages - 1));
+            return { pages, start: currentPage * IMAGES_PER_PAGE, end: Math.min(dataset.length, (currentPage + 1) * IMAGES_PER_PAGE) };
+        }
+
+        function changePage(direction) {
+            currentPage += direction;
+            render();
+            imageGrid.scrollIntoView({ block: 'start' });
+        }
+
         function render() {
             ensureDatasetItemIds();
+            const { pages, start, end } = pageBounds();
             imageGrid.innerHTML = '';
+            document.getElementById('image-count').textContent = `${dataset.length} images`;
+            document.getElementById('page-status').textContent = dataset.length
+                ? `${start + 1}–${end} of ${dataset.length} · Page ${currentPage + 1} of ${pages}` : 'Page 1 of 1';
+            document.getElementById('page-prev').disabled = currentPage === 0;
+            document.getElementById('page-next').disabled = currentPage >= pages - 1;
+            [exportButton, saveWorkspaceButton, saveTrainingButton, tagAllButton, captionAllButton, clearTagsButton, resetButton]
+                .forEach(button => button.disabled = dataset.length === 0);
+            taggerSection.classList.toggle('hidden', dataset.length === 0);
+            tagViewerSection.classList.toggle('hidden', dataset.length === 0);
+            placeholder.classList.toggle('hidden', dataset.length !== 0);
 
-            if (dataset.length === 0) {
-                taggerSection.classList.add('hidden');
-                tagViewerSection.classList.add('hidden');
-                placeholder.classList.remove('hidden');
-                return;
-            }
-
-            taggerSection.classList.remove('hidden');
-            tagViewerSection.classList.remove('hidden');
-            placeholder.classList.add('hidden');
-
-            dataset.forEach((item, index) => {
-                const card = document.createElement('div');
-                card.className = 'bg-gray-800 rounded-lg shadow-md overflow-hidden flex h-72 items-center';
+            dataset.slice(start, end).forEach(item => {
+                const card = document.createElement('article');
+                card.className = 'image-card';
                 const itemId = item.id;
                 const imageUrl = getFileObjectUrl(item.file);
-
                 card.innerHTML = `
-                    <div class="p-4 h-full flex items-center justify-center">
-                        <span class="text-2xl font-bold text-gray-500">${index + 1}</span>
+                    <div>
+                        <button class="image-thumbnail" data-id="${itemId}" aria-label="Preview image"><img loading="lazy" alt=""></button>
+                        <button class="text-button preview-link"><span class="icon" aria-hidden="true" style="--icon:var(--i-external-link)"></span>Preview image</button>
                     </div>
-                    <div class="w-2/5 flex-shrink-0 cursor-pointer thumbnail-container h-full" data-id="${item.id}">
-                        <img src="${imageUrl}" class="w-full h-full object-cover">
-                    </div>
-                    <div class="p-4 flex flex-col flex-grow min-w-0 h-full">
-                        <div class="flex justify-between items-center mb-2">
-                            <p class="text-xs text-gray-400" id="resolution-${itemId}">loading...</p>
-                            <button class="toggle-type-button" data-id="${item.id}" title="Toggle Tags/Caption">
-                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                            </button>
+                    <div class="image-info">
+                        <p class="image-metadata"><span class="image-filename"></span><span class="image-resolution" id="resolution-${itemId}"></span></p>
+                        <div class="editor-tabs" role="group" aria-label="Annotation format">
+                            <button data-type="tags" type="button">Tags</button><button data-type="caption" type="button">Caption</button>
                         </div>
-                        <div class="flex flex-grow gap-3 min-h-0">
-                            <div class="tag-area-wrapper w-full flex-grow bg-gray-700 border border-gray-600 rounded-md p-2 flex flex-wrap items-start content-start gap-2 overflow-y-auto" data-id="${item.id}"></div>
-                            <div class="flex flex-col gap-2 w-28">
-                                <div class="single-processing-status ${item.processing ? '' : 'invisible'} h-5 flex items-center justify-end gap-2 text-[11px] text-teal-300 whitespace-nowrap" data-id="${item.id}" aria-hidden="${item.processing ? 'false' : 'true'}">
-                                    <span class="single-processing-text">${item.processing ? 'Processing...' : ''}</span>
-                                    <svg class="single-processing-spinner ${item.processing ? '' : 'hidden'} animate-spin h-3.5 w-3.5 text-teal-300 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                    </svg>
-                                </div>
-                                <button class="crop-btn bg-blue-600 hover:bg-blue-700 py-2 px-3 rounded text-sm" data-id="${item.id}">Crop</button>
-                                <button class="autotag-single-button bg-teal-600 hover:bg-teal-700 py-2 px-3 rounded text-sm" data-id="${item.id}">Tag</button>
-                                <button class="caption-single-button bg-purple-600 hover:bg-purple-700 py-2 px-3 rounded text-sm" data-id="${item.id}">Caption</button>
-                                <button class="remove-btn bg-red-600 hover:bg-red-700 py-2 px-3 rounded text-sm" data-id="${item.id}">Remove</button>
-                            </div>
-                        </div>
+                        <div class="tag-area-wrapper" data-id="${itemId}"></div>
                     </div>
-                `;
-
+                    <div class="image-actions">
+                        <div class="single-processing-status ${item.processing ? '' : 'invisible'}" data-id="${itemId}" aria-hidden="${item.processing ? 'false' : 'true'}" role="status"><span class="single-processing-text">${item.processing ? 'Processing...' : ''}</span></div>
+                        <button class="crop-btn" data-id="${itemId}"><span class="icon" aria-hidden="true" style="--icon:var(--i-crop)"></span>Crop</button>
+                        <button class="autotag-single-button" data-id="${itemId}"><span class="icon" aria-hidden="true" style="--icon:var(--i-tag)"></span>Tag image</button>
+                        <button class="caption-single-button" data-id="${itemId}"><span class="icon" aria-hidden="true" style="--icon:var(--i-file-text)"></span>Caption image</button>
+                        <button class="remove-btn danger" data-id="${itemId}"><span class="icon" aria-hidden="true" style="--icon:var(--i-trash-2)"></span>Remove image</button>
+                    </div>`;
                 imageGrid.appendChild(card);
-
+                card.querySelector('.image-filename').textContent = item.file.name;
                 const img = card.querySelector('img');
-                img.onload = () => document.getElementById(`resolution-${itemId}`).textContent = `${img.naturalWidth}x${img.naturalHeight}`;
-
+                img.alt = item.file.name;
+                img.onload = () => {
+                    card.querySelector('.image-resolution').textContent = `${img.naturalWidth} × ${img.naturalHeight}`;
+                };
+                img.src = imageUrl;
                 renderTagsInCard(card.querySelector('.tag-area-wrapper'), itemId);
-
-                card.querySelector('.thumbnail-container').addEventListener('click', () => showPreview(imageUrl, itemId));
-                card.querySelector('.toggle-type-button').addEventListener('click', () => toggleCardType(itemId));
+                card.querySelectorAll('.image-thumbnail, .preview-link').forEach(button =>
+                    button.addEventListener('click', () => showPreview(imageUrl, itemId)));
+                card.querySelectorAll('[data-type]').forEach(button => button.addEventListener('click', () => {
+                    item.type = button.dataset.type;
+                    renderTagsInCard(card.querySelector('.tag-area-wrapper'), itemId);
+                    renderTagViewer();
+                }));
                 card.querySelector('.crop-btn').addEventListener('click', () => openCrop(itemId));
                 card.querySelector('.autotag-single-button').addEventListener('click', () => autotagSingle(itemId));
                 card.querySelector('.caption-single-button').addEventListener('click', () => captionSingle(itemId));
                 card.querySelector('.remove-btn').addEventListener('click', () => removeImage(itemId));
+                if (item.processing) setSingleProcessing(itemId, item.processing);
             });
-
             renderTagViewer();
         }
 
         function renderTagViewer() {
+            void saveBrowserDraft();
             tagViewerList.innerHTML = '';
             const map = new Map();
             dataset.forEach(item => {
@@ -1637,27 +2676,27 @@ Limit the caption to ${maxWords} words or fewer.`;
             const sorted = [...map.entries()].sort((a, b) => b[1] - a[1]);
             sorted.forEach(([tag, count]) => {
                 const pill = document.createElement('span');
-                pill.className = 'inline-flex items-center px-2 py-1 rounded-full text-xs bg-gray-700 text-gray-300 hover:bg-gray-600';
+                pill.className = 'tag-pill';
 
                 const label = document.createElement('span');
                 label.textContent = tag;
                 pill.appendChild(label);
 
                 const countLabel = document.createElement('span');
-                countLabel.className = 'ml-1 text-gray-500';
-                countLabel.textContent = `(${count})`;
+                countLabel.className = 'tag-count';
+                countLabel.textContent = count;
                 pill.appendChild(countLabel);
 
                 const deleteButton = document.createElement('button');
                 deleteButton.type = 'button';
-                deleteButton.className = 'ml-2 hover:text-red-500';
-                deleteButton.textContent = '×';
+                deleteButton.setAttribute('aria-label', `Remove ${tag} from all tagged images`);
+                deleteButton.innerHTML = '<span class="icon" aria-hidden="true" style="--icon:var(--i-x)"></span>';
                 deleteButton.addEventListener('click', () => deleteTagGlobally(tag));
                 pill.appendChild(deleteButton);
 
                 tagViewerList.appendChild(pill);
             });
-            totalTagsBadge.textContent = `${sorted.length} tags`;
+            totalTagsBadge.textContent = `${sorted.length} unique tags`;
         }
 
         function renderTagsInCard(wrapper, itemId) {
@@ -1665,10 +2704,12 @@ Limit the caption to ${maxWords} words or fewer.`;
             wrapper.innerHTML = '';
             const item = findDatasetItemById(itemId);
             if (!item) return;
+            wrapper.closest('.image-info')?.querySelectorAll('[data-type]').forEach(button =>
+                button.setAttribute('aria-pressed', String(button.dataset.type === (item.type || 'tags'))));
             if (item.type === 'caption') {
                 const ta = document.createElement('textarea');
                 ta.value = item.tags;
-                ta.className = 'w-full h-full bg-transparent text-gray-300 text-sm resize-none outline-none';
+                ta.setAttribute('aria-label', `Caption for ${item.file.name}`);
                 ta.oninput = e => {
                     item.tags = e.target.value;
                     renderTagViewer();
@@ -1678,7 +2719,7 @@ Limit the caption to ${maxWords} words or fewer.`;
                 const tags = parseTags(item.tags);
                 tags.forEach((tag, ti) => {
                     const pill = document.createElement('span');
-                    pill.className = 'inline-flex items-center px-2 py-1 rounded-full text-xs bg-gray-600 text-gray-300';
+                    pill.className = 'tag-pill';
 
                     const label = document.createElement('span');
                     label.textContent = tag;
@@ -1686,8 +2727,8 @@ Limit the caption to ${maxWords} words or fewer.`;
 
                     const removeButton = document.createElement('button');
                     removeButton.type = 'button';
-                    removeButton.className = 'ml-1 hover:text-red-500';
-                    removeButton.textContent = '×';
+                    removeButton.setAttribute('aria-label', `Remove tag ${tag}`);
+                    removeButton.innerHTML = '<span class="icon" aria-hidden="true" style="--icon:var(--i-x)"></span>';
                     removeButton.addEventListener('click', () => removeTagFromImage(itemId, ti));
                     pill.appendChild(removeButton);
 
@@ -1696,7 +2737,7 @@ Limit the caption to ${maxWords} words or fewer.`;
                 const input = document.createElement('input');
                 input.type = 'text';
                 input.placeholder = 'Add tag...';
-                input.className = 'bg-transparent text-gray-300 text-sm outline-none';
+                input.setAttribute('aria-label', `Add tag to ${item.file.name}`);
                 input.onkeydown = e => {
                     if (e.key === 'Enter' || e.key === ',') {
                         e.preventDefault();
@@ -1705,12 +2746,16 @@ Limit the caption to ${maxWords} words or fewer.`;
                             tags.push(v);
                             item.tags = formatTags(tags);
                             renderTagsInCard(wrapper, itemId);
-                            input.value = '';
+                            wrapper.querySelector('input').focus();
                             renderTagViewer();
                         }
                     }
                 };
                 wrapper.appendChild(input);
+                const hint = document.createElement('p');
+                hint.className = 'hint';
+                hint.textContent = 'Press Enter or comma to add.';
+                wrapper.appendChild(hint);
             }
         }
 
@@ -1731,13 +2776,6 @@ Limit the caption to ${maxWords} words or fewer.`;
                 item.tags = formatTags(parseTags(item.tags).filter(t => t !== tag));
             });
             renderTagUpdates();
-        }
-
-        function toggleCardType(itemId) {
-            const item = findDatasetItemById(itemId);
-            if (!item) return;
-            item.type = item.type === 'caption' ? 'tags' : 'caption';
-            renderTagsInCard(document.querySelector(`.tag-area-wrapper[data-id='${itemId}']`), itemId);
         }
 
         async function autotagSingle(itemId) {
@@ -1790,6 +2828,7 @@ Limit the caption to ${maxWords} words or fewer.`;
             currentCropItemId = itemId;
             cropImage.src = getFileObjectUrl(item.file);
             cropModal.style.display = 'flex';
+            cropCancelButton.focus();
             cropper = new Cropper(cropImage, { aspectRatio: getCropAspectRatio(), viewMode: 1 });
         }
 
@@ -1821,9 +2860,26 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         function showPreview(url, itemId = null) {
+            const item = findDatasetItemById(itemId);
+            if (!item) return;
+            const opening = previewModal.style.display !== 'flex';
+            if (opening) previewReturnFocus = document.activeElement;
             currentPreviewItemId = itemId;
             previewImage.src = url;
+            previewImage.alt = item.file.name;
+            const index = findDatasetItemIndexById(itemId);
+            document.getElementById('preview-status').textContent = `${index + 1} of ${dataset.length} · ${item.file.name}`;
+            document.getElementById('preview-prev').disabled = index === 0;
+            document.getElementById('preview-next').disabled = index === dataset.length - 1;
             previewModal.style.display = 'flex';
+            if (opening) previewClose.focus();
+        }
+
+        function navigatePreview(direction) {
+            const index = findDatasetItemIndexById(currentPreviewItemId);
+            if (index < 0) return;
+            const item = dataset[index + direction];
+            if (item) showPreview(getFileObjectUrl(item.file), item.id);
         }
 
         function cropPreviewImage() {
@@ -1836,9 +2892,36 @@ Limit the caption to ${maxWords} words or fewer.`;
         function hidePreview() {
             previewModal.style.display = 'none';
             currentPreviewItemId = null;
+            previewImage.removeAttribute('src');
+            if (previewReturnFocus?.isConnected) previewReturnFocus.focus();
+            previewReturnFocus = null;
         }
 
-        render();
+        (async function initFromQuery() {
+            try {
+                savedDraft = await draftStore.open();
+                if (!savedDraft?.items.length) savedDraft = null;
+                draftReady = !savedDraft;
+            } catch (error) { draftError = error.message + ' Draft recovery is unavailable; keep this page open.'; }
+            showDraftStatus();
+            const params = new URLSearchParams(window.location.search);
+            const datasetName = params.get('dataset');
+            if (datasetName) {
+                const trigger = (params.get('trigger') || '').slice(0, 500);
+                triggerWordInput.value = trigger;
+                currentTriggerWord = trigger;
+                await loadDatasetFromServer(datasetName);
+                const selected = dataset.findIndex(item => item.file.name === params.get('image'));
+                if (selected >= 0) {
+                    currentPage = Math.floor(selected / IMAGES_PER_PAGE);
+                    render();
+                    const item = dataset[selected];
+                    showPreview(getFileObjectUrl(item.file), item.id);
+                }
+                return;
+            }
+            render();
+        })();
     </script>
 </body>
 </html>
