@@ -241,3 +241,13 @@ test('draft snapshot includes edits and provenance, never credentials or setting
   assert.equal(await page.saveBrowserDraft(),true);
   assert.equal(snapshot,null);
 });
+
+test('server errors show their text, not raw JSON', async()=>{
+  const page=vm.createContext({JSON});
+  vm.runInContext(source('parseResponseError'),page);
+  const reply=body=>({statusText:'Bad Request',text:async()=>body});
+  assert.equal(await page.parseResponseError(reply('{"detail":"Install dataset-local-captioner in Models."}')),'Install dataset-local-captioner in Models.');
+  assert.equal(await page.parseResponseError(reply('{"error":{"message":"Bad key"}}')),'Bad key');
+  assert.equal(await page.parseResponseError(reply('')),'Bad Request');
+  assert.equal(await page.parseResponseError(reply('plain text')),'plain text');
+});
