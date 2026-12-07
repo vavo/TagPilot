@@ -28,6 +28,13 @@ test('http with a 404 lora-pilot.json is standalone and never calls /api/', asyn
     assert.equal(apiCalls(page.fetchCalls).length, 0, 'save does not call the API in standalone mode');
 });
 
+test('a saved local caption model in standalone mode never calls /api/', async () => {
+    const page = await loadTagPilot({ protocol: 'http:', initialStore: { tagModel: 'local', captionModel: 'local' },
+        fetchHandler: async () => ({ ok: false, status: 404, async json() { return {}; } }) });
+    await assert.rejects(page.api.generateTags({ name: 'a.png', type: 'image/png' }, 10, 'local'));
+    assert.equal(apiCalls(page.fetchCalls).length, 0);
+});
+
 test('host detection falls back to standalone for bad JSON, a timeout and a wrong host value', async () => {
     const cases = {
         'bad JSON': withInfo(() => ({ ok: true, status: 200, async json() { throw new SyntaxError('bad'); } })),

@@ -143,7 +143,7 @@ test('photo import pairs text sidecars and skips duplicates without any network 
 
 test('local generation uses TagPilot API and requires no external provider or browser key', async()=>{
   const calls=[];
-  const page=vm.createContext({FormData, getImageMimeType:()=> 'image/png',
+  const page=vm.createContext({FormData, hostAdapter:{active:true}, getImageMimeType:()=> 'image/png',
     fetch:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({text:'A local caption.'})};}});
   vm.runInContext(source('generateImageText'),page);
   const result=await page.generateImageText(new Blob(['image']), 'Describe it', 'local', 'caption');

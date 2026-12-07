@@ -2120,6 +2120,7 @@ Limit the caption to ${maxWords} words or fewer.`;
             const imageMimeType = getImageMimeType(imageFile);
 
             if (model === 'local') {
+                if (!hostAdapter.active) throw new Error('The local captioner runs only inside LoRA Pilot.');
                 const form = new FormData();
                 form.append('image', imageFile);
                 form.append('provider', 'local');
