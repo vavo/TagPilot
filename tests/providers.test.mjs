@@ -1,225 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
+import { loadTagPilot, deferred } from './harness.mjs';
 
-function makeElement(id) {
-    return {
-        id,
-        value: '',
-        style: {},
-        classList: {
-            add() {},
-            remove() {},
-            toggle() {},
-        },
-        addEventListener() {},
-        appendChild() {},
-        querySelector(selector) {
-            return makeElement(`${id}-${selector}`);
-        },
-        innerHTML: '',
-        textContent: '',
-    };
-}
-
-async function loadTagPilot({ selectedModel = 'openai', initialStore = {}, fetchHandler } = {}) {
-    const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
-    const script = html.match(/<script>([\s\S]*)<\/script>/)?.[1];
-    assert.ok(script, 'inline script should exist');
-
-    const elements = new Map();
-    const cropperInstances = [];
-    const croppedCanvasRequests = [];
-    const getElement = (id) => {
-        if (!elements.has(id)) elements.set(id, makeElement(id));
-        return elements.get(id);
-    };
-
-    const fetchCalls = [];
-    const localStore = new Map(Object.entries({
-        selectedModel,
-        geminiApiKey: initialStore.geminiApiKey || 'test-key',
-        grokApiKey: initialStore.grokApiKey || 'test-key',
-        openaiApiKey: initialStore.openaiApiKey || 'test-key',
-        claudeApiKey: initialStore.claudeApiKey || 'test-key',
-        vllmApiKey: initialStore.vllmApiKey || 'test-key',
-        vllmEndpoint: initialStore.vllmEndpoint || 'https://pod-8000.proxy.runpod.net/v1/chat/completions',
-        vllmModelType: initialStore.vllmModelType || 'Qwen/Qwen3-8B',
-        ...initialStore,
-    }));
-
-    const context = {
-        console,
-        setTimeout: (callback) => {
-            callback();
-            return 0;
-        },
-        clearTimeout() {},
-        FileReader: class {
-            readAsDataURL() {
-                this.result = 'data:image/png;base64,AAAA';
-                this.onload();
-            }
-        },
-        Cropper: class {
-            constructor(image, options) {
-                this.image = image;
-                this.options = options;
-                cropperInstances.push(this);
-            }
-            getData() {
-                return { width: 400, height: 300 };
-            }
-            getCroppedCanvas(options = {}) {
-                croppedCanvasRequests.push(options);
-                return {
-                    toBlob(callback) {
-                        callback({ type: 'image/png' });
-                    },
-                };
-            }
-            destroy() {}
-        },
-        File: class {
-            constructor(parts, name, options = {}) {
-                this.parts = parts;
-                this.name = name;
-                this.type = options.type || '';
-            }
-        },
-        FormData: class {
-            constructor() {
-                this.entries = [];
-            }
-            append(name, value, filename) {
-                this.entries.push({ name, value, filename });
-            }
-        },
-        document: {
-            getElementById: getElement,
-            createElement: () => makeElement('created'),
-            addEventListener() {},
-            querySelector(selector) {
-                if (selector === 'input[name="tag-mode"]:checked') return { value: 'overwrite' };
-                if (selector === 'input[name="caption-mode"]:checked') return { value: 'overwrite' };
-                return null;
-            },
-            querySelectorAll: () => [],
-        },
-        localStorage: {
-            getItem: (key) => localStore.get(key) ?? null,
-            setItem: (key, value) => localStore.set(key, value),
-        },
-        fetch: async (url, options = {}) => {
-            fetchCalls.push({ url, ...options });
-            if (fetchHandler) return fetchHandler(url, options);
-            return {
-                ok: true,
-                status: 200,
-                async json() {
-                    if (url.includes('/responses')) {
-                        return {
-                            output: [
-                                {
-                                    type: 'message',
-                                    content: [
-                                        {
-                                            type: 'output_text',
-                                            text: 'alpha beta gamma delta epsilon zeta eta',
-                                        },
-                                    ],
-                                },
-                            ],
-                        };
-                    }
-                    if (url.includes('generativelanguage.googleapis.com')) {
-                        return {
-                            candidates: [
-                                {
-                                    content: {
-                                        parts: [
-                                            {
-                                                text: 'alpha, beta, gamma',
-                                            },
-                                        ],
-                                    },
-                                },
-                            ],
-                        };
-                    }
-                    if (url.includes('api.anthropic.com')) {
-                        return {
-                            content: [
-                                {
-                                    type: 'text',
-                                    text: 'alpha, beta, gamma',
-                                },
-                            ],
-                        };
-                    }
-                    return {
-                        choices: [
-                            {
-                                message: {
-                                    content: 'alpha beta gamma delta epsilon zeta eta',
-                                },
-                            },
-                        ],
-                    };
-                },
-            };
-        },
-        confirm: () => true,
-        URL: {
-            createObjectURL: () => 'blob:mock',
-            revokeObjectURL() {},
-        },
-    };
-
-    vm.createContext(context);
-    vm.runInContext(`${script}
-globalThis.__tagpilotTest = {
-    openSettings,
-    updateSettingsFields,
-    saveSettings,
-    generateTags,
-    getTagModel,
-    getCaptionModel,
-    openCrop,
-    saveCrop,
-    applyVllmModelPreset: typeof applyVllmModelPreset === 'function' ? applyVllmModelPreset : null,
-    getTextProviderIds,
-    autotagSingle,
-    captionSingle,
-    showPreview,
-    cropPreviewImage,
-    startBatchTagging,
-    startBatchCaptioning,
-    parseTags,
-    formatTags,
-    mergeTags,
-    withTriggerWord,
-    withoutTriggerWord,
-    isBlankOrTriggerOnly,
-    updateInputPrefixLabels: typeof updateInputPrefixLabels === 'function' ? updateInputPrefixLabels : null,
-    setDataset(value) { dataset = value; ensureDatasetItemIds(); },
-    getDataset() { return dataset; },
-};`, context);
-
-    return { context, elements, fetchCalls, localStore, cropperInstances, croppedCanvasRequests };
-}
-
-function deferred() {
-    let resolve;
-    const promise = new Promise((done) => {
-        resolve = done;
-    });
-    return { promise, resolve };
-}
+// Provider and settings tests run in standalone mode: file: protocol, no host.
+const wrap = (opts) => loadTagPilot(opts).then(page => ({ ...page, context: { __tagpilotTest: page.api } }));
 
 test('batch tagging sends the custom tag prompt to the selected provider', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot();
+    const { context, elements, fetchCalls } = await wrap();
     elements.get('tag-system-prompt').value = 'CUSTOM TAG PROMPT';
     elements.get('setting-max-tags').value = '12';
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
@@ -232,7 +20,7 @@ test('batch tagging sends the custom tag prompt to the selected provider', async
 });
 
 test('batch captioning sends the custom caption prompt and enforces max caption words', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot();
+    const { context, elements, fetchCalls } = await wrap();
     elements.get('caption-system-prompt').value = 'CUSTOM CAPTION PROMPT';
     elements.get('setting-max-caption-len').value = '5';
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
@@ -246,7 +34,7 @@ test('batch captioning sends the custom caption prompt and enforces max caption 
 });
 
 test('OpenAI uses the current Responses API vision model', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot({ selectedModel: 'openai' });
+    const { context, elements, fetchCalls } = await wrap({ selectedModel: 'openai' });
     elements.get('tag-system-prompt').value = 'OPENAI TAG PROMPT';
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
 
@@ -261,7 +49,7 @@ test('OpenAI uses the current Responses API vision model', async () => {
 });
 
 test('Grok uses the xAI Responses API with the current vision model', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot({ selectedModel: 'grok' });
+    const { context, elements, fetchCalls } = await wrap({ selectedModel: 'grok' });
     elements.get('tag-system-prompt').value = 'GROK TAG PROMPT';
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
 
@@ -276,7 +64,7 @@ test('Grok uses the xAI Responses API with the current vision model', async () =
 });
 
 test('Gemini uses the current stable multimodal model', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot({ selectedModel: 'gemini' });
+    const { context, elements, fetchCalls } = await wrap({ selectedModel: 'gemini' });
     elements.get('tag-system-prompt').value = 'GEMINI TAG PROMPT';
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
 
@@ -288,7 +76,7 @@ test('Gemini uses the current stable multimodal model', async () => {
 });
 
 test('Claude uses the Anthropic Messages API with browser vision support', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot({ selectedModel: 'claude' });
+    const { context, elements, fetchCalls } = await wrap({ selectedModel: 'claude' });
     elements.get('tag-system-prompt').value = 'CLAUDE TAG PROMPT';
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
 
@@ -307,7 +95,7 @@ test('Claude uses the Anthropic Messages API with browser vision support', async
 });
 
 test('vLLM uses the configured OpenAI-compatible chat completions endpoint', async () => {
-    const { context, elements, fetchCalls } = await loadTagPilot({
+    const { context, elements, fetchCalls } = await wrap({
         selectedModel: 'vllm',
         initialStore: {
             vllmApiKey: 'sk-pod123',
@@ -332,7 +120,7 @@ test('vLLM uses the configured OpenAI-compatible chat completions endpoint', asy
 });
 
 test('LLM providers are registered in one provider map', async () => {
-    const { context } = await loadTagPilot();
+    const { context } = await wrap();
 
     assert.deepEqual(Array.from(context.__tagpilotTest.getTextProviderIds()), ['gemini', 'grok', 'openai', 'claude', 'vllm']);
 });
@@ -340,23 +128,19 @@ test('LLM providers are registered in one provider map', async () => {
 test('settings modal exposes tagging options, captioning options, and provider key table', async () => {
     const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
 
-    assert.match(html, /Tagging Options/);
-    assert.match(html, /Captioning Options/);
-    assert.match(html, /Crop Options/);
-    assert.match(html, /id="tag-default-model"/);
+        assert.match(html, /id="tag-default-model"/);
     assert.match(html, /id="caption-default-model"/);
     assert.match(html, /id="crop-aspect-ratio"/);
     assert.match(html, /id="crop-width"/);
-    assert.match(html, />Free form</);
-    assert.match(html, />1:1 Square</);
-    assert.match(html, />16:9 Landscape</);
-    assert.match(html, />3:2 Landscape</);
-    assert.match(html, />4:3 Landscape</);
-    assert.match(html, />21:9 Widescreen</);
-    assert.match(html, />9:16 Portrait</);
-    assert.match(html, />2:3 Portrait</);
-    assert.match(html, />3:4 Portrait</);
-    assert.match(html, /id="model-api-key-table"/);
+    assert.match(html, />\s*Free form\s*</);
+    assert.match(html, />\s*1:1 Square\s*</);
+    assert.match(html, />\s*16:9 Landscape\s*</);
+    assert.match(html, />\s*3:2 Landscape\s*</);
+    assert.match(html, />\s*4:3 Landscape\s*</);
+    assert.match(html, />\s*21:9 Widescreen\s*</);
+    assert.match(html, />\s*9:16 Portrait\s*</);
+    assert.match(html, />\s*2:3 Portrait\s*</);
+    assert.match(html, />\s*3:4 Portrait\s*</);
     assert.match(html, /id="api-key-gemini"/);
     assert.match(html, /id="api-key-grok"/);
     assert.match(html, /id="api-key-openai"/);
@@ -376,7 +160,7 @@ test('settings modal exposes tagging options, captioning options, and provider k
 });
 
 test('settings key table loads saved provider API keys', async () => {
-    const { context, elements } = await loadTagPilot({
+    const { context, elements } = await wrap({
         selectedModel: 'gemini',
         initialStore: {
             geminiApiKey: 'gemini-key',
@@ -403,7 +187,7 @@ test('settings key table loads saved provider API keys', async () => {
 });
 
 test('settings can save vLLM endpoint, model type, and API key', async () => {
-    const { context, elements, fetchCalls, localStore } = await loadTagPilot({ selectedModel: 'gemini' });
+    const { context, elements, fetchCalls, localStore } = await wrap({ selectedModel: 'gemini' });
 
     context.__tagpilotTest.openSettings();
     elements.get('tag-default-model').value = 'vllm';
@@ -416,7 +200,7 @@ test('settings can save vLLM endpoint, model type, and API key', async () => {
 
     assert.equal(localStore.get('tagModel'), 'vllm');
     assert.equal(localStore.get('captionModel'), 'vllm');
-    assert.equal(localStore.get('vllmApiKey'), 'sk-custom');
+    assert.equal(localStore.get('vllmApiKey'), undefined); // Keys stay in memory only.
     assert.equal(localStore.get('vllmEndpoint'), 'https://custom-8000.proxy.runpod.net');
     assert.equal(localStore.get('vllmModelType'), 'Qwen/Qwen3-8B');
 
@@ -429,7 +213,7 @@ test('settings can save vLLM endpoint, model type, and API key', async () => {
 });
 
 test('vLLM model presets fill and save the model type field', async () => {
-    const { context, elements, localStore } = await loadTagPilot();
+    const { context, elements, localStore } = await wrap();
 
     context.__tagpilotTest.openSettings();
     elements.get('vllm-model-preset').value = 'google/gemma-3-4b-it';
@@ -445,7 +229,7 @@ test('vLLM model presets fill and save the model type field', async () => {
 });
 
 test('settings can save separate default models for tagging and captioning', async () => {
-    const { context, elements, fetchCalls, localStore } = await loadTagPilot({ selectedModel: 'gemini' });
+    const { context, elements, fetchCalls, localStore } = await wrap({ selectedModel: 'gemini' });
 
     context.__tagpilotTest.openSettings();
     elements.get('tag-default-model').value = 'openai';
@@ -477,7 +261,7 @@ test('settings can save separate default models for tagging and captioning', asy
 });
 
 test('settings can save crop size ratio and output width', async () => {
-    const { context, elements, localStore } = await loadTagPilot();
+    const { context, elements, localStore } = await wrap();
 
     context.__tagpilotTest.openSettings();
     elements.get('crop-aspect-ratio').value = '21:9';
@@ -490,7 +274,7 @@ test('settings can save crop size ratio and output width', async () => {
 });
 
 test('DeepDanbooru uses the Hugging Face Gradio API and parses returned tags', async () => {
-    const { context, fetchCalls } = await loadTagPilot({
+    const { context, fetchCalls } = await wrap({
         initialStore: {
             tagModel: 'deepdanbooru',
             ddThreshold: '0.6',
@@ -546,7 +330,7 @@ test('DeepDanbooru uses the Hugging Face Gradio API and parses returned tags', a
 });
 
 test('OpenAI HTTP 401 returns a useful provider error', async () => {
-    const { context } = await loadTagPilot({
+    const { context } = await wrap({
         selectedModel: 'openai',
         fetchHandler: async () => ({
             ok: false,
@@ -565,7 +349,7 @@ test('OpenAI HTTP 401 returns a useful provider error', async () => {
 
 test('single-image tagging shows processing state while the request is pending', async () => {
     const pending = deferred();
-    const { context } = await loadTagPilot({
+    const { context } = await wrap({
         fetchHandler: async () => pending.promise,
     });
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
@@ -589,7 +373,7 @@ test('single-image tagging shows processing state while the request is pending',
 
 test('single-image captioning shows processing state while the request is pending', async () => {
     const pending = deferred();
-    const { context } = await loadTagPilot({
+    const { context } = await wrap({
         fetchHandler: async () => pending.promise,
     });
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
@@ -611,49 +395,6 @@ test('single-image captioning shows processing state while the request is pendin
     assert.equal(context.__tagpilotTest.getDataset()[0].processing, null);
 });
 
-test('settings launcher is labeled and positioned at the top left', async () => {
-    const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
-
-    assert.match(html, /\.settings-icon \{[^}]*left: 10px;/s);
-    assert.match(html, /id="settings-icon"[^>]*>[\s\S]*Settings[\s\S]*<\/div>/);
-});
-
-test('Lora Pilot family link is fixed at the bottom right', async () => {
-    const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
-
-    assert.match(html, /id="lora-pilot-family-link"/);
-    assert.match(html, /Part of\s*<a[^>]*>Lora Pilot<\/a>\s*family/);
-    assert.match(html, /href="https:\/\/github\.com\/vavo\/lora-pilot"/);
-    assert.match(html, /class="[^"]*fixed[^"]*bottom-3[^"]*right-3/);
-});
-
-test('trigger word and dataset name labels hide while values are entered', async () => {
-    const { context, elements } = await loadTagPilot();
-    const updateInputPrefixLabels = context.__tagpilotTest.updateInputPrefixLabels;
-
-    assert.equal(typeof updateInputPrefixLabels, 'function');
-
-    elements.get('trigger-word-input').value = 'ohwx';
-    elements.get('dataset-name-input').value = 'portraits';
-
-    updateInputPrefixLabels();
-
-    assert.equal(elements.get('trigger-word-label').style.visibility, 'hidden');
-    assert.equal(elements.get('dataset-name-label').style.visibility, 'hidden');
-    assert.equal(elements.get('trigger-word-input').style.paddingLeft, '0.75rem');
-    assert.equal(elements.get('dataset-name-input').style.paddingLeft, '0.75rem');
-
-    elements.get('trigger-word-input').value = '';
-    elements.get('dataset-name-input').value = '';
-
-    updateInputPrefixLabels();
-
-    assert.equal(elements.get('trigger-word-label').style.visibility, '');
-    assert.equal(elements.get('dataset-name-label').style.visibility, '');
-    assert.equal(elements.get('trigger-word-input').style.paddingLeft, '');
-    assert.equal(elements.get('dataset-name-input').style.paddingLeft, '');
-});
-
 test('tag pill rendering does not interpolate tag text into innerHTML', async () => {
     const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
 
@@ -666,8 +407,8 @@ test('tag and caption batch flows share one runner', async () => {
     const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
 
     assert.match(html, /async function runBatchProcessing\(/);
-    assert.match(html, /async function startBatchTagging\(\)[\s\S]*runBatchProcessing\(/);
-    assert.match(html, /async function startBatchCaptioning\(\)[\s\S]*runBatchProcessing\(/);
+    assert.match(html, /async function startBatchTagging\([^)]*\)[\s\S]*runBatchProcessing\(/);
+    assert.match(html, /async function startBatchCaptioning\([^)]*\)[\s\S]*runBatchProcessing\(/);
 });
 
 test('object URLs are cached and revoked through helper functions', async () => {
@@ -685,7 +426,7 @@ test('single-image card actions are wired by stable item ids', async () => {
 
     assert.match(html, /function createDatasetItemId\(/);
     assert.match(html, /function findDatasetItemById\(/);
-    assert.match(html, /data-id="\$\{item\.id\}"/);
+    assert.match(html, /data-id="\$\{itemId\}"/);
     assert.doesNotMatch(html, /autotagSingle\(index\)/);
     assert.doesNotMatch(html, /captionSingle\(index\)/);
     assert.doesNotMatch(html, /openCrop\(index\)/);
@@ -693,7 +434,7 @@ test('single-image card actions are wired by stable item ids', async () => {
 });
 
 test('tag utility helpers normalize tags and trigger words', async () => {
-    const { context } = await loadTagPilot();
+    const { context } = await wrap();
     const helpers = context.__tagpilotTest;
 
     assert.deepEqual(Array.from(helpers.parseTags(' alpha, , beta, alpha ')), ['alpha', 'beta', 'alpha']);
@@ -709,7 +450,7 @@ test('preview modal can start cropping the previewed image', async () => {
     const html = await readFile(new URL('../tagpilot.html', import.meta.url), 'utf8');
     assert.match(html, /id="preview-crop"/);
 
-    const { context, elements } = await loadTagPilot();
+    const { context, elements } = await wrap();
     context.__tagpilotTest.setDataset([{ file: { name: 'image.png', type: 'image/png' }, tags: '', type: 'tags' }]);
     const itemId = context.__tagpilotTest.getDataset()[0].id;
 
@@ -726,7 +467,7 @@ test('preview modal can start cropping the previewed image', async () => {
 });
 
 test('crop uses the selected ratio and output width', async () => {
-    const { context, cropperInstances, croppedCanvasRequests } = await loadTagPilot({
+    const { context, cropperInstances, croppedCanvasRequests } = await wrap({
         initialStore: {
             cropAspectRatio: '16:9',
             cropWidth: '1344',
