@@ -146,6 +146,7 @@ test('local generation uses TagPilot API and requires no external provider or br
   const page=vm.createContext({FormData, hostAdapter:{active:true}, getImageMimeType:()=> 'image/png',
     fetch:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({text:'A local caption.'})};}});
   vm.runInContext(source('generateImageText'),page);
+  page.fetchWithTimeout=(url,options)=>page.fetch(url,options);
   const result=await page.generateImageText(new Blob(['image']), 'Describe it', 'local', 'caption');
   assert.equal(result,'A local caption.');
   assert.equal(calls[0].url,'/api/tagpilot/generate');
@@ -163,6 +164,7 @@ test('saving uses the existing ZIP API and opens training only after success', a
     window:{location:{origin:'https://pilot.test'},parent:{postMessage:(...args)=>messages.push(args)}},
     fetch:async(url)=>{calls.push(url);return {ok:true,json:async()=>({name:'1_generated'})};}});
   vm.runInContext(source('handleSaveToWorkspace'),page);
+  page.fetchWithTimeout=(url,options)=>page.fetch(url,options);
   page.dataset[0].tags='person'; await page.handleSaveToWorkspace(true);
   assert.equal(calls.length,0); assert.equal(messages.length,0);
   page.dataset[0].tags='person, portrait';

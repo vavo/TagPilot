@@ -246,3 +246,33 @@ test('tagpilot.html has no local file references and no wildcard targetOrigin', 
     const refs = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map(match => match[1]);
     refs.forEach(ref => assert.match(ref, /^https:\/\/cdnjs\.cloudflare\.com\//, `external only: ${ref}`));
 });
+
+test('a stalled LoRA Pilot load ends as an error, not a stuck loader', async () => {
+    const html = await readHtml();
+    assert.match(html, /await fetchWithTimeout\(`\/api\/tagpilot\/load/);
+    assert.match(html, /await fetchWithTimeout\(`\/api\/tagpilot\/save/);
+    assert.match(html, /await fetchWithTimeout\('\/api\/tagpilot\/generate'/);
+    assert.equal((html.match(/fetch\([`'"]\/api\//g) || []).length, 0, 'no /api/ call without a time limit');
+});
+
+test('a load answer without a files list shows an error', async () => {
+    const page = await embedPage({ apiHandler: (url) => url.startsWith('/api/tagpilot/load')
+        ? { ok: true, status: 200, async json() { return { name: 'partial' }; } } : null });
+    page.send({ type: 'tagpilot:open', dataset: 'partial' });
+    await new Promise(resolve => setImmediate(resolve));
+    const box = page.elements.get('load-error');
+    assert.equal(box.hidden, false);
+    assert.match(box.textContent, /incomplete dataset answer/);
+});
+
+test('an invalid dataset name is sent as an empty string in progress and done', async () => {
+    const page = await embedPage();
+    page.api.setName('x'.repeat(201));
+    page.api.setDataset([{ file: { name: '1.png', type: 'image/png' }, tags: '', type: 'tags' }]);
+    page.posted.length = 0;
+    page.parent.postMessage = (message, target) => page.posted.push({ message, target });
+    await page.api.startBatchCaptioning();
+    const sent = page.posted.map(item => item.message).filter(message => message.type.startsWith('tagpilot:'));
+    assert.ok(sent.length >= 2);
+    assert.ok(sent.every(message => message.dataset === ''));
+});
