@@ -9,6 +9,7 @@
 - Added a message contract for the parent page. In: `tagpilot:open`, `tagpilot:theme`. Out: `tagpilot:ready`, `tagpilot:progress`, `tagpilot:done`, `tagpilot:train`. Each message is checked for origin, source, size (4096) and fields.
 - Added browser draft recovery, paging for 50 images per page, ZIP import and export with generation records, and Crop in preview.
 - Replaced the old tests with tests for this file.
+- "Save & open guided training" works in host mode whenever the page runs in a same-origin parent frame, also without `?embed=1` (ControlPilot's Caption images link). It stays hidden on a top-level page and in standalone mode.
 
 ## v2.2 - 2026-05-28
 

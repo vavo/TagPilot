@@ -239,6 +239,44 @@ test('the train handoff goes to the parent with targetOrigin = location.origin',
         [[{ type: 'tagpilot:train', dataset: 'portraits' }, ORIGIN]]);
 });
 
+test('the full page in a ControlPilot frame keeps Save & open guided training for a loaded dataset', async () => {
+    // The sidebar link loads /tagpilot/ without embed=1 when no dataset is pending.
+    const page = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch((url) => {
+        if (url.startsWith('/api/tagpilot/load')) return { ok: true, status: 200, async json() {
+            return { files: [{ name: 'a.png', mime: 'image/png', b64: 'AAAA' }, { name: 'a.txt', b64: btoa('a caption') }] }; } };
+        if (url.startsWith('/api/tagpilot/save')) return { ok: true, status: 200, async json() { return { name: 'portraits' }; } };
+        return null;
+    }) });
+    assert.equal(page.api.hostAdapter.embed, false);
+    const button = page.elements.get('save-training-button');
+    assert.equal(button.hidden, false, 'the button shows in the full page too');
+    assert.equal(button.listeners.click.length, 1, 'wired once');
+    await page.api.hostAdapter.loadDataset('portraits');
+    assert.equal(page.api.getDataset().length, 1);
+    page.api.setName('portraits');
+    page.posted.length = 0;
+    await button.listeners.click[0]();
+    assert.ok(page.fetchCalls.some(call => String(call.url).startsWith('/api/tagpilot/save?name=portraits')));
+    assert.deepEqual(page.posted.map(item => [{ ...item.message }, item.target]),
+        [[{ type: 'tagpilot:train', dataset: 'portraits' }, ORIGIN]]);
+});
+
+test('the guided training button stays hidden without a same-origin parent, and standalone removes it', async () => {
+    const top = await loadTagPilot({ protocol: 'https:', parent: false, fetchHandler: hostFetch() });
+    assert.equal(top.api.hostAdapter.active, true);
+    assert.equal(top.elements.get('save-training-button').hidden, true, 'no parent page to hand off to');
+    const foreign = await loadTagPilot({ protocol: 'https:', parentOrigin: 'https://evil.test', fetchHandler: hostFetch() });
+    assert.equal(foreign.elements.get('save-training-button').hidden, true, 'a foreign parent gets no handoff');
+    const standalone = await loadTagPilot({ protocol: 'http:',
+        fetchHandler: async () => ({ ok: false, status: 404, async json() { return {}; } }) });
+    assert.equal(standalone.elements.get('save-training-button').hidden, true);
+    assert.ok(standalone.hostParts.every(part => part.removed));
+    standalone.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: 'x', type: 'caption' }]);
+    await standalone.elements.get('save-training-button').listeners.click[0]();
+    assert.equal(apiCalls(standalone.fetchCalls).length, 0, 'standalone never calls /api/');
+    assert.equal(standalone.posted.length, 0);
+});
+
 test('tagpilot.html has no local file references and no wildcard targetOrigin', async () => {
     const html = await readHtml();
     assert.equal((html.match(/styles\.css|draft\.js|icons\//g) || []).length, 0);

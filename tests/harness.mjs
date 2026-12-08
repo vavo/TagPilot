@@ -11,7 +11,7 @@ export function makeElement(id) {
         id, value: '', style: {}, hidden: false, disabled: false, innerHTML: '', textContent: '',
         options: [], selectedOptions: [{ textContent: '' }], dataset: {}, children: [],
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-        addEventListener() {}, closest: () => null, setAttribute() {}, removeAttribute() {}, focus() {}, remove() { element.removed = true; },
+        listeners: {}, addEventListener(name, fn) { (element.listeners[name] ||= []).push(fn); }, closest: () => null, setAttribute() {}, removeAttribute() {}, focus() {}, remove() { element.removed = true; },
         appendChild(child) { element.children.push(child); if (child && 'onload' in child && child.rel) child.onload(); },
         append() {},
         querySelector(selector) {
