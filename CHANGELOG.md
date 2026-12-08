@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.0 - 2026-12-07
+
+- TagPilot is now one source. LoRA Pilot and the standalone app use the same `tagpilot.html`. It is still one file with no build step.
+- Added a LoRA Pilot host adapter. It turns on only when `lora-pilot.json` next to the page says `{"host":"lora-pilot","version":1}`. Standalone mode (file:// or any static server) never calls `/api/*`.
+- In host mode you get dataset load and save, the local Qwen3-VL captioner, "Save to workspace" and `?dataset=` loading. In standalone mode these controls are hidden.
+- Added embed mode (`?embed=1`, same-origin parent). It shows only the Captions step and takes its colours, radius and type from LoRA Pilot's `/css/tokens.css`.
+- Added a message contract for the parent page. In: `tagpilot:open`, `tagpilot:theme`. Out: `tagpilot:ready`, `tagpilot:progress`, `tagpilot:done`, `tagpilot:train`. Each message is checked for origin, source, size (4096) and fields.
+- Added browser draft recovery, paging for 50 images per page, ZIP import and export with generation records, and Crop in preview.
+- Replaced the old tests with tests for this file.
+- "Save & open guided training" works in host mode whenever the page runs in a same-origin parent frame, also without `?embed=1` (ControlPilot's Caption images link). It stays hidden on a top-level page and in standalone mode.
+
 ## v2.2 - 2026-05-28
 
 - Added a **vLLM OpenAI compatible** provider for local/Runpod models.
