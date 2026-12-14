@@ -113,7 +113,7 @@ test('the parent names the train button; a bad name keeps the default', async ()
     }
 });
 
-const captionAnswer = (text, gate) => async (url) => {
+var captionAnswer = (text, gate) => async (url) => {
     if (url !== '/api/tagpilot/generate') return null;
     if (gate) await gate.promise;
     return { ok: true, status: 200, async json() { return { text }; } };
@@ -146,4 +146,84 @@ test('standalone mode ignores the editor filter and shows every image', async ()
     page.api.setDataset([{ file: { name: 'a.png' }, tags: '', type: 'tags' }]);
     page.api.hostAdapter.filter = 'labeled';
     assert.equal(page.api.visibleItems().length, 1);
+});
+
+test('the full page in a frame keeps adding the trigger word after a load, whatever the captions are', async () => {
+    const page = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch((url) => url.startsWith('/api/tagpilot/load')
+        ? loadAnswer([...file('a', 'red robot'), ...file('b', null)]) : captionAnswer('a robot')(url)) });
+    await page.api.hostAdapter.loadDataset('robots');
+    assert.equal(page.api.hostAdapter.embed, false);
+    assert.equal(page.api.hostAdapter.triggerFirst, true, 'the switch is hidden on the full page, so it must stay on');
+    const input = page.context.document.getElementById('trigger-word-input');
+    input.value = 'rbt';
+    input.listeners.input.forEach(fn => fn({ target: input }));
+    assert.deepEqual([...page.api.getDataset()].map(item => item.tags), ['rbt, red robot', 'rbt']);
+});
+
+test('a failed tagpilot:open keeps the open dataset, its trigger, its counts and its selection', async () => {
+    let fail = false;
+    const page = await editor(robots(), { api: (url) => null });
+    page.context.fetch = async (url, options) => {
+        if (url.startsWith('/api/tagpilot/load') && fail) return { ok: false, status: 404, async json() { return { detail: 'Dataset not found' }; }, async text() { return 'Dataset not found'; } };
+        if (url.startsWith('/api/tagpilot/load')) return loadAnswer(robots());
+        return { ok: true, status: 200, async json() { return {}; } };
+    };
+    page.api.setSelected(page.byName('a').id, true);
+    page.api.setCaptionFilter('labeled');
+    page.api.setSelected(page.byName('b').id, true);
+    fail = true;
+    page.send({ type: 'tagpilot:open', dataset: 'cats', trigger: 'cat', next: 'Other' });
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.api.getTrigger(), 'rbt');
+    assert.equal(page.api.hostAdapter.filter, 'labeled');
+    assert.equal(page.api.hostAdapter.selected.size, 1);
+    assert.equal(page.api.hostAdapter.nextLabel, 'Save & train');
+    assert.equal(page.context.document.getElementById('embed-count').textContent, '2 of 4', 'the trigger-only images still count as missing');
+    assert.equal(page.context.document.getElementById('embed-intro').hidden, true, 'no "no images yet" next to the load error');
+});
+
+test('a later tagpilot:open without next goes back to the default button name', async () => {
+    const page = await editor(robots(), { open: { next: 'Continue to Runs' } });
+    page.send({ type: 'tagpilot:open', dataset: 'robots', trigger: 'rbt' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.api.hostAdapter.nextLabel, 'Save & train');
+});
+
+test('Clear selection also clears an image that left the filter after you selected it', async () => {
+    const page = await editor(robots());
+    page.api.setCaptionFilter('unlabeled');
+    page.api.selectAllVisible();
+    page.byName('c').tags = 'rbt, now captioned';
+    page.byName('d').tags = 'rbt, also captioned';
+    assert.equal(page.api.visibleItems().length, 0);
+    page.api.hostAdapter.refresh();
+    const button = page.context.document.getElementById('embed-select-all');
+    assert.equal(button.textContent, 'Clear selection');
+    assert.equal(button.disabled, false);
+    page.api.selectAllVisible();
+    assert.equal(page.api.hostAdapter.selected.size, 0);
+});
+
+test('a caption that arrives after another dataset opened changes nothing in the new one', async () => {
+    const gate = deferred();
+    const page = await editor(robots(), { api: captionAnswer('late caption', gate) });
+    page.api.hostAdapter.setCaptioner('local');
+    const running = page.api.captionSingle(page.byName('a').id);
+    await new Promise(resolve => setImmediate(resolve));
+    page.send({ type: 'tagpilot:open', dataset: 'robots', trigger: 'rbt' });
+    await new Promise(resolve => setImmediate(resolve));
+    const fresh = page.byName('a');
+    fresh.processing = 'Captioning';
+    gate.resolve();
+    await running;
+    assert.equal(fresh.tags, 'rbt, red robot');
+    assert.equal(fresh.processing, 'Captioning', 'the old request does not clear the state of the new item');
+});
+
+test('a caption that starts with a longer word than the trigger still gets the trigger', async () => {
+    const page = await editor([...file('a', 'cat, a cat'), ...file('b', null)], { open: { trigger: 'cat' }, api: captionAnswer('caterpillar on a leaf') });
+    page.api.hostAdapter.setCaptioner('local');
+    await page.api.captionSingle(page.byName('b').id);
+    assert.equal(page.byName('b').tags, 'cat, caterpillar on a leaf');
 });

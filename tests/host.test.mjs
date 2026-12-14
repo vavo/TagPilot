@@ -239,7 +239,7 @@ test('the train handoff goes to the parent with targetOrigin = location.origin',
         [[{ type: 'tagpilot:train', dataset: 'portraits' }, ORIGIN]]);
 });
 
-test('the full page in a ControlPilot frame keeps Save & open guided training for a loaded dataset', async () => {
+test('the full page in a ControlPilot frame keeps the train button for a loaded dataset', async () => {
     // The sidebar link loads /tagpilot/ without embed=1 when no dataset is pending.
     const page = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch((url) => {
         if (url.startsWith('/api/tagpilot/load')) return { ok: true, status: 200, async json() {

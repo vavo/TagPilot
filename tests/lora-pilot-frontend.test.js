@@ -34,7 +34,7 @@ function setup(length) {
     getFileObjectUrl:file=>`blob:${file.name}`, revokeFileObjectUrl(){}, ensureDatasetItemIds(){},
     rendered:[], renderTagsInCard(wrapper,id){page.rendered.push({id,tags:page.dataset.find(item=>item.id===id).tags});},
     renderTagViewer(){},setSingleProcessing(){}, console,
-    hostAdapter:{embed:false,progress(){},finish(){}}, isBlankOrTriggerOnly:()=>false, updateCardState(){}, draftReady:true, batchBusy:false, batchDraft:null, saveBrowserDraft:async()=>true, showDraftStatus(){},
+    hostAdapter:{embed:false,selected:new Set(),progress(){},finish(){}}, isBlankOrTriggerOnly:()=>false, updateCardState(){}, draftReady:true, batchBusy:false, batchDraft:null, saveBrowserDraft:async()=>true, showDraftStatus(){},
   });
   for (const name of ['visibleItems','findDatasetItemById','findDatasetItemIndexById','pageBounds','render','changePage','removeImage','showPreview','hidePreview','navigatePreview','handleDialogKeydown','cropPreviewImage','runBatchProcessing','updateBatchProgress','shouldProcessBatchItem']) {
     vm.runInContext(source(name),page);
