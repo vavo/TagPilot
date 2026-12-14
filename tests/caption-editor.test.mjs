@@ -227,3 +227,50 @@ test('a caption that starts with a longer word than the trigger still gets the t
     await page.api.captionSingle(page.byName('b').id);
     assert.equal(page.byName('b').tags, 'cat, caterpillar on a leaf');
 });
+
+test('the switch keeps one trigger word, also when it is not first or has spaces before its comma', async () => {
+    const page = await editor([...file('a', 'rbt , red robot'), ...file('b', 'red robot, rbt, blue'), ...file('c', 'rbt, red, rbt')]);
+    page.api.setTriggerFirst(true);
+    assert.deepEqual(page.tags(), ['rbt, red robot', 'rbt, red robot, blue', 'rbt, red']);
+    page.api.setTriggerFirst(false);
+    assert.deepEqual(page.tags(), ['red robot', 'red robot, blue', 'red']);
+});
+
+test('a trigger word with a comma counts as one word', async () => {
+    const page = await editor([...file('a', 'rbt, bot, red robot'), ...file('b', 'blue robot')], { open: { trigger: 'rbt, bot' } });
+    page.api.setTriggerFirst(true);
+    page.api.setTriggerFirst(true);
+    assert.deepEqual(page.tags(), ['rbt, bot, red robot', 'rbt, bot, blue robot']);
+});
+
+test('a failed open keeps the image URLs of the open dataset', async () => {
+    let fail = false, revoked = 0;
+    const page = await editor(robots());
+    page.context.URL.revokeObjectURL = () => { revoked++; };
+    page.context.fetch = async (url) => url.startsWith('/api/tagpilot/load') && fail
+        ? { ok: false, status: 500, async json() { return {}; }, async text() { return 'boom'; } }
+        : url.startsWith('/api/tagpilot/load') ? loadAnswer(robots()) : { ok: true, status: 200, async json() { return {}; } };
+    fail = true;
+    page.send({ type: 'tagpilot:open', dataset: 'cats' });
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(revoked, 0);
+});
+
+test('two opens that finish out of order: the newer one wins', async () => {
+    const first = deferred();
+    const page = await editor(robots());
+    page.context.fetch = async (url) => {
+        if (url.includes('name=old')) { await first.promise; return loadAnswer(file('old', 'rbt, old')); }
+        if (url.includes('name=new')) return loadAnswer(file('new', 'rbt, new'));
+        return { ok: true, status: 200, async json() { return {}; } };
+    };
+    page.send({ type: 'tagpilot:open', dataset: 'old', trigger: 'rbt', next: 'Old' });
+    await new Promise(resolve => setImmediate(resolve));
+    page.send({ type: 'tagpilot:open', dataset: 'new', trigger: 'rbt', next: 'New' });
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+    first.resolve();
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual([...page.api.getDataset()].map(item => item.file.name), ['new.png']);
+    assert.equal(page.api.hostAdapter.nextLabel, 'New');
+});
