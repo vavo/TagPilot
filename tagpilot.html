@@ -2559,6 +2559,13 @@ Limit the caption to ${maxWords} words or fewer.`;
             return ensureDatasetItemId({ file, tags, type });
         }
 
+        function checkDatasetPath(name) {
+            if (!name || /[\\:\x00-\x1f\x7f]/.test(name) ||
+                name.split('/').some(part => !part || part === '.' || part === '..')) {
+                throw new Error(`Unsafe dataset path: ${name}`);
+            }
+        }
+
         function findDatasetItemIndexById(itemId) {
             return dataset.findIndex(item => item.id === itemId);
         }
@@ -2827,19 +2834,23 @@ Limit the caption to ${maxWords} words or fewer.`;
                 const jszip = new JSZip();
                 const zip = await jszip.loadAsync(zipFile);
                 
-                const imageFiles = {};
-                const textFiles = {};
+                const imageFiles = Object.create(null);
+                const textFiles = Object.create(null);
                 const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
 
                 for (const filename in zip.files) {
-                    if (zip.files[filename].dir) continue;
+                    const entry = zip.files[filename];
+                    if (entry.dir) continue;
+                    checkDatasetPath(entry.unsafeOriginalName ?? filename);
+                    checkDatasetPath(filename);
                     const lowerFilename = filename.toLowerCase();
                     if (imageExtensions.some(ext => lowerFilename.endsWith(ext))) {
                         const baseName = filename.substring(0, filename.lastIndexOf('.'));
-                        imageFiles[baseName] = { file: zip.files[filename], originalName: filename };
+                        if (imageFiles[baseName]) throw new Error(`Two images share the same caption: ${baseName}.txt`);
+                        imageFiles[baseName] = { file: entry, originalName: filename };
                     } else if (lowerFilename.endsWith('.txt')) {
                         const baseName = filename.substring(0, filename.lastIndexOf('.'));
-                        textFiles[baseName] = zip.files[filename];
+                        textFiles[baseName] = entry;
                     }
                 }
 
@@ -2884,7 +2895,7 @@ Limit the caption to ${maxWords} words or fewer.`;
 
             } catch (error) {
                 console.error("Error processing ZIP file:", error);
-                showNotification("Error processing ZIP. See console for details.");
+                showNotification('ZIP import failed: ' + error.message);
             } finally {
                 hideLoader();
             }
@@ -2923,9 +2934,13 @@ Limit the caption to ${maxWords} words or fewer.`;
 
         async function datasetArchive(forWorkspace = false) {
             const zip = new JSZip();
+            const sidecars = new Set();
             dataset.forEach(item => {
-                zip.file(item.file.name, item.file);
+                checkDatasetPath(item.file.name);
                 const txtName = item.file.name.replace(/\.[^/.]+$/, ".txt");
+                if (sidecars.has(txtName)) throw new Error(`Two images share the same caption: ${txtName}`);
+                sidecars.add(txtName);
+                zip.file(item.file.name, item.file);
                 if (!forWorkspace || !isBlankOrTriggerOnly(item.tags, currentTriggerWord)) zip.file(txtName, item.tags);
             });
             if (generationRecord) zip.file('generation.json', JSON.stringify({...generationRecord,
@@ -2935,7 +2950,12 @@ Limit the caption to ${maxWords} words or fewer.`;
 
         async function handleExport() {
             if (dataset.length === 0) return showNotification("No images to export");
-            const blob = await datasetArchive();
+            let blob;
+            try {
+                blob = await datasetArchive();
+            } catch (error) {
+                return showNotification('ZIP export failed: ' + error.message);
+            }
             const url = createTransientObjectUrl(blob);
             const a = document.createElement('a');
             a.href = url;

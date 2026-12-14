@@ -183,6 +183,7 @@ test('archive shares export/save logic and keeps provenance, edited trigger and 
     currentTriggerWord:'edited',generationRecord:{id:'job',spec:{trigger:'original'}},
     isBlankOrTriggerOnly:text=>!text || text==='edited',
     JSZip:class {file(name,data){files[name]=data;}async generateAsync(){return 'zip';}}});
+  vm.runInContext(source('checkDatasetPath'),page);
   vm.runInContext(source('datasetArchive'),page);
   await page.datasetArchive();
   assert.equal(files['001.txt'],'edited, portrait');
@@ -254,4 +255,34 @@ test('server errors show their text, not raw JSON', async()=>{
   assert.equal(await page.parseResponseError(reply('{"error":{"message":"Bad key"}}')),'Bad key');
   assert.equal(await page.parseResponseError(reply('')),'Bad Request');
   assert.equal(await page.parseResponseError(reply('plain text')),'plain text');
+});
+
+test('dataset ZIPs preserve relative folders and reject unsafe or conflicting entries',async()=>{
+  const files={};
+  const page=vm.createContext({dataset:[],currentTriggerWord:'',generationRecord:null,
+    JSZip:class {file(name,data){files[name]=data;}async generateAsync(){return 'zip';}}});
+  for (const name of ['checkDatasetPath','datasetArchive']) vm.runInContext(source(name),page);
+  const image=name=>({file:{name},tags:'portrait'});
+  page.dataset=[image('10_people/a..b.jpg'),image('20_people/a..b.jpg')];
+  await page.datasetArchive();
+  assert.deepEqual(Object.keys(files),['10_people/a..b.jpg','10_people/a..b.txt','20_people/a..b.jpg','20_people/a..b.txt']);
+  for (const name of ['../outside.jpg','..\\..\\outside.jpg','/tmp/outside.jpg','C:outside.jpg','C:\\tmp\\outside.jpg',
+      'folder/../a.png','folder//a.png','\\\\server\\share\\a.png','bad\0name.jpg']) {
+    page.dataset=[image(name)];
+    await assert.rejects(page.datasetArchive(),/Unsafe dataset path/);
+    await assert.rejects(page.datasetArchive(true),/Unsafe dataset path/);
+  }
+  page.dataset=[image('same.jpg'),image('same.png')];
+  await assert.rejects(page.datasetArchive(),/same caption/);
+});
+
+test('ZIP import validates original names before adding any images',async()=>{
+  const notices=[];
+  const page=vm.createContext({dataset:[],showLoader(){},hideLoader(){},console:{error(){}},
+    showNotification:message=>notices.push(message),
+    JSZip:class {async loadAsync(){return {files:{'photo.png':{unsafeOriginalName:'../photo.png'}}};}}});
+  for (const name of ['checkDatasetPath','handleZipUpload']) vm.runInContext(source(name),page);
+  await page.handleZipUpload({target:{files:[{}]}});
+  assert.match(notices[0],/Unsafe dataset path/);
+  assert.equal(page.dataset.length,0);
 });
