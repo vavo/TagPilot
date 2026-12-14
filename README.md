@@ -69,8 +69,10 @@ No servers, no npm drama – just pure single-file HTML bliss.
 
 With `?embed=1` and a same-origin parent page, TagPilot shows only the Captions step, loads `/css/tokens.css` for LoRA Pilot's colours, and talks to the parent with `postMessage`:
 
-- In: `tagpilot:open` `{dataset, trigger?, captioner?, image?}`, `tagpilot:theme` `{theme}`.
+- In: `tagpilot:open` `{dataset, trigger?, captioner?, image?, next?}`, `tagpilot:theme` `{theme}`. `next` names the train button (1 to 40 characters).
 - Out: `tagpilot:ready`, `tagpilot:progress`, `tagpilot:done`, `tagpilot:train`.
+
+The embedded step is a caption editor: a filter for labeled and unlabeled images, a trigger-word switch with Undo, find and replace or append for selected captions, and a button per image that writes its caption again.
 
 Run the tests with `node --test tests/`. No install is needed.
 
