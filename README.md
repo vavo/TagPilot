@@ -1,4 +1,4 @@
-# **TagPilot v2.0 ✈️ (Your Co-Pilot for LoRA Dataset Domination)**
+# **TagPilot v3.0 ✈️ (Your Co-Pilot for LoRA Dataset Domination)**
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-vavo-5F7FFF?style=for-the-badge&logo=buy-me-a-coffee&logoColor=white)](https://www.buymeacoffee.com/vavo)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on-GitHub-24292F?style=for-the-badge&logo=github)](https://github.com/sponsors/vavo)
@@ -62,6 +62,17 @@ No servers, no npm drama – just pure single-file HTML bliss.
 - For image tagging/captioning, the model served behind vLLM must accept OpenAI `image_url` content; the stock Runpod `Qwen/Qwen3-8B` template responds to text but rejects images.
 - Tiny no-install Node test harness for provider payload sanity checks
 - v2.0 refactors keep the single-file app intact while cleaning up provider calls, safe tag rendering, batch processing, object URL cleanup, stable image IDs, and shared tag utilities.
+
+### **Use it inside LoRA Pilot (v3.0)**
+
+`tagpilot.html` is the only source. LoRA Pilot copies it and puts a `lora-pilot.json` file next to it. With that file, TagPilot turns on the host adapter: dataset load and save through `/api/tagpilot/*`, the local Qwen3-VL captioner, "Save to workspace" and the training handoff. Without it (file:// or any plain static server) TagPilot stays standalone and never calls `/api/*`.
+
+With `?embed=1` and a same-origin parent page, TagPilot shows only the Captions step, loads `/css/tokens.css` for LoRA Pilot's colours, and talks to the parent with `postMessage`:
+
+- In: `tagpilot:open` `{dataset, trigger?, captioner?, image?}`, `tagpilot:theme` `{theme}`.
+- Out: `tagpilot:ready`, `tagpilot:progress`, `tagpilot:done`, `tagpilot:train`.
+
+Run the tests with `node --test tests/`. No install is needed.
 
 ### **Changelog**
 
