@@ -239,7 +239,7 @@ test('the train handoff goes to the parent with targetOrigin = location.origin',
         [[{ type: 'tagpilot:train', dataset: 'portraits' }, ORIGIN]]);
 });
 
-test('the full page in a ControlPilot frame keeps Save & open guided training for a loaded dataset', async () => {
+test('the full page in a ControlPilot frame keeps the train button for a loaded dataset', async () => {
     // The sidebar link loads /tagpilot/ without embed=1 when no dataset is pending.
     const page = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch((url) => {
         if (url.startsWith('/api/tagpilot/load')) return { ok: true, status: 200, async json() {
@@ -328,6 +328,7 @@ test('a partial response never becomes a savable dataset', async () => {
 
 test('saving settings updates the embedded captioner and disclosure immediately', async () => {
     const page = await embedPage();
+    await page.api.hostAdapter.loadDataset('portraits');
     page.api.setDataset([{file: {name: 'one.png'}, tags: ''}]);
     page.elements.get('caption-default-model').value = 'gemini';
     page.api.saveSettings();

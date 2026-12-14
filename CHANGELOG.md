@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.1 - 2026-12-14
+
+- The embedded Captions step is now a caption editor, as in the LoRA Pilot v6 design:
+  - A count ("28 of 30") and a note when images have no caption.
+  - A filter: All, Labeled and Unlabeled. An image whose caption is only the trigger word counts as unlabeled.
+  - A switch "Start every caption with <trigger>". It adds or removes the trigger word in every captioned image. Undo puts back each caption that you did not edit since.
+  - Select all, or select images one by one. Then replace a word, or add words to the end, in every selected caption.
+  - Each image has a button that writes its caption again. A caption that arrives after you edited the image does not replace your edit.
+- The train button shows only when every image has a caption. The parent page can name it with `next` in `tagpilot:open` (LoRA Pilot sends "Continue to Runs"). Its default label is now "Save & train", not "Save & open guided training".
+
 ## v3.0 - 2026-12-07
 
 - TagPilot is now one source. LoRA Pilot and the standalone app use the same `tagpilot.html`. It is still one file with no build step.
