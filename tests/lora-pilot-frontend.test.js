@@ -189,8 +189,10 @@ test('archive shares export/save logic and keeps provenance, edited trigger and 
   const record=JSON.parse(files['generation.json']);
   assert.equal(record.spec.trigger,'original');assert.equal(record.preparation.trigger,'edited');
   assert.equal(record.preparation.formats['001.png'],'caption');
-  delete files['001.txt'];page.dataset[0].tags='edited';await page.datasetArchive();
+  delete files['001.txt'];page.dataset[0].tags='edited';await page.datasetArchive(true);
   assert.equal(files['001.txt'],undefined);
+  await page.datasetArchive();
+  assert.equal(files['001.txt'],'edited');
 });
 
 test('failed local batches report failure instead of claiming caption completion',async()=>{

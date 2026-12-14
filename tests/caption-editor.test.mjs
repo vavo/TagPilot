@@ -190,7 +190,7 @@ test('a later tagpilot:open without next goes back to the default button name', 
     assert.equal(page.api.hostAdapter.nextLabel, 'Save & train');
 });
 
-test('Clear selection also clears an image that left the filter after you selected it', async () => {
+test('images leaving the filter are no longer targets for bulk edits', async () => {
     const page = await editor(robots());
     page.api.setCaptionFilter('unlabeled');
     page.api.selectAllVisible();
@@ -199,9 +199,11 @@ test('Clear selection also clears an image that left the filter after you select
     assert.equal(page.api.visibleItems().length, 0);
     page.api.hostAdapter.refresh();
     const button = page.context.document.getElementById('embed-select-all');
-    assert.equal(button.textContent, 'Clear selection');
-    assert.equal(button.disabled, false);
-    page.api.selectAllVisible();
+    assert.equal(button.disabled, true);
+    page.context.document.getElementById('embed-append').value = 'extra';
+    page.api.bulkEdit('append');
+    assert.equal(page.byName('c').tags, 'rbt, now captioned');
+    assert.equal(page.byName('d').tags, 'rbt, also captioned');
     assert.equal(page.api.hostAdapter.selected.size, 0);
 });
 
@@ -273,4 +275,24 @@ test('two opens that finish out of order: the newer one wins', async () => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual([...page.api.getDataset()].map(item => item.file.name), ['new.png']);
     assert.equal(page.api.hostAdapter.nextLabel, 'New');
+});
+
+test('a comma-separated trigger alone cannot unlock training', async () => {
+    const page = await editor([...file('a', null), ...file('b', 'rbt,bot')], { open: { trigger: 'rbt, bot' } });
+    assert.equal(page.elements.get('embed-count').textContent, '0 of 2');
+    assert.equal(page.elements.get('save-training-button').hidden, true);
+    await page.api.handleSaveToWorkspace(true);
+    assert.equal(page.fetchCalls.some(call => call.url.includes('/save')), false);
+});
+
+test('a late failure cannot show an error over the newer dataset', async () => {
+    const page = await editor(robots());
+    const old = deferred();
+    page.context.fetch = url => url.includes('name=old') ? old.promise : loadAnswer(file('new', 'rbt, new'));
+    const pending = page.api.hostAdapter.loadDataset('old');
+    await page.api.hostAdapter.loadDataset('new');
+    old.resolve({ ok: false, status: 404, text: async () => 'Missing' });
+    await pending;
+    assert.equal(page.elements.get('load-error').hidden, true);
+    assert.equal(page.byName('new').tags, 'rbt, new');
 });
