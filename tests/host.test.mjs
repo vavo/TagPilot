@@ -90,7 +90,7 @@ test('tagpilot:open with a good dataset loads it from the API', async () => {
     const page = await embedPage();
     page.send({ type: 'tagpilot:open', dataset: 'portraits', trigger: 'ohwx', captioner: 'claude' });
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(page.loads().map(call => call.url), ['/api/tagpilot/load?name=portraits']);
+    assert.deepEqual(page.loads().map(call => call.url), ['/api/tagpilot/load?name=portraits&limit=0']);
     assert.equal(page.api.getTrigger(), 'ohwx');
     assert.equal(page.api.getCaptionModel(), 'claude');
 });
@@ -178,7 +178,7 @@ test('done state is succeeded, failed or stopped', async () => {
     await page.api.startBatchTagging();
     assert.deepEqual({ ...done().at(-1) }, { type: 'tagpilot:done', dataset: 'd', done: 2, total: 2, failed: 0, state: 'succeeded' });
 
-    // A failed image pauses the batch. One image worked before it, so the state is still succeeded.
+    // A failed image pauses the batch. Keep the successful count.
     let requests = 0;
     const failing = await embedPage({ apiHandler: (url) => {
         if (!url.includes('/responses')) return null;
@@ -190,7 +190,7 @@ test('done state is succeeded, failed or stopped', async () => {
     failing.api.setDataset(make(3));
     await failing.api.startBatchTagging();
     const last = failing.posted.map(item => item.message).filter(message => message.type === 'tagpilot:done').at(-1);
-    assert.deepEqual({ ...last }, { type: 'tagpilot:done', dataset: 'd', done: 1, total: 3, failed: 1, state: 'succeeded' });
+    assert.deepEqual({ ...last }, { type: 'tagpilot:done', dataset: 'd', done: 1, total: 3, failed: 1, state: 'failed' });
 
     // User stop during the first image: the batch ends early as stopped.
     const stopper = await embedPage({ apiHandler: (url) => {
@@ -313,4 +313,24 @@ test('an invalid dataset name is sent as an empty string in progress and done', 
     const sent = page.posted.map(item => item.message).filter(message => message.type.startsWith('tagpilot:'));
     assert.ok(sent.length >= 2);
     assert.ok(sent.every(message => message.dataset === ''));
+});
+
+test('a partial response never becomes a savable dataset', async () => {
+    const page = await embedPage({ apiHandler: () => ({ ok: true, json: async () => ({
+        files: [{ name: 'one.png', b64: 'AAAA' }], total: 3, returned: 1, offset: 0,
+    }) }) });
+    await page.api.hostAdapter.loadDataset('partial');
+    assert.equal(page.api.getDataset().length, 0);
+    assert.match(page.elements.get('load-error').textContent, /incomplete/);
+    await page.api.handleSaveToWorkspace();
+    assert.equal(page.fetchCalls.some(call => call.url.includes('/save')), false);
+});
+
+test('saving settings updates the embedded captioner and disclosure immediately', async () => {
+    const page = await embedPage();
+    page.api.setDataset([{file: {name: 'one.png'}, tags: ''}]);
+    page.elements.get('caption-default-model').value = 'gemini';
+    page.api.saveSettings();
+    assert.equal(page.elements.get('embed-captioner').value, 'gemini');
+    assert.match(page.elements.get('embed-intro-note').textContent, /goes to that service/);
 });

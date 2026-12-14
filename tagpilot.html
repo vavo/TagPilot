@@ -293,7 +293,7 @@ html.embed .draft-recovery.quiet { display: none; }
     </script>
 </head>
 <body>
-    <main id="workspace" class="workspace">
+    <main id="workspace" class="workspace" inert>
         <section class="embed-only" aria-label="Captions">
             <div class="embed-head">
                 <h2>Captions</h2>
@@ -1737,6 +1737,7 @@ Expected outcome is a human-readable continuous text consisting of several sente
             localStorage.setItem('wdCharThresh', wdCharThresh.value);
             updateSettingsFields();
             closeSettings();
+            hostAdapter.refresh();
             showNotification('Settings saved');
         }
 
@@ -2367,22 +2368,17 @@ Limit the caption to ${maxWords} words or fewer.`;
 
             showLoader(`Loading dataset ${dsName}...`);
             try {
-                clearFileObjectUrls();
-                const response = await fetchWithTimeout(`/api/tagpilot/load?name=${encodeURIComponent(dsName)}`);
+                const response = await fetchWithTimeout(`/api/tagpilot/load?name=${encodeURIComponent(dsName)}&limit=0`);
                 if (!response.ok) {
                     throw new Error(await parseResponseError(response));
                 }
                 const data = await response.json();
-                if (!Array.isArray(data?.files)) throw new Error('LoRA Pilot sent an incomplete dataset answer.');
-                const files = data.files;
-                generationRecord = data.generation || null;
-                if (generationRecord?.spec?.trigger) {
-                    currentTriggerWord = generationRecord.preparation?.trigger ?? generationRecord.spec.trigger;
-                    triggerWordInput.value = currentTriggerWord;
-                    sessionTagModel = sessionCaptionModel = 'local';
-                    tagDefaultModel.value = captionDefaultModel.value = 'local';
+                if (!Array.isArray(data?.files) || (data.offset ?? 0) !== 0 ||
+                    (data.total ?? data.files.length) !== data.files.length ||
+                    (data.returned ?? data.files.length) !== data.files.length) {
+                    throw new Error('LoRA Pilot sent an incomplete dataset answer.');
                 }
-
+                const files = data.files;
                 const imageExtensions = ['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'];
                 const imageFiles = [];
                 const textFiles = new Map();
@@ -2400,26 +2396,28 @@ Limit the caption to ${maxWords} words or fewer.`;
                         return;
                     }
                     if (imageExtensions.some(ext => lower.endsWith(ext))) {
-                        imageFiles.push(file);
+                        if (!file.b64) throw new Error(`Missing image data for ${name}`);
+                        imageFiles.push(base64ToFile(file.b64, name, file.mime || 'application/octet-stream'));
                     }
                 });
 
+                clearFileObjectUrls();
+                generationRecord = data.generation || null;
+                if (generationRecord?.spec?.trigger) {
+                    currentTriggerWord = generationRecord.preparation?.trigger ?? generationRecord.spec.trigger;
+                    triggerWordInput.value = currentTriggerWord;
+                    sessionTagModel = sessionCaptionModel = 'local';
+                    tagDefaultModel.value = captionDefaultModel.value = 'local';
+                }
+
                 nextDatasetItemId = 1;
-                dataset = [];
-                imageFiles.forEach(file => {
-                    try {
-                        const name = String(file?.name || '').trim();
-                        if (!name) return;
-                        const baseName = name.replace(/\.[^/.]+$/, '');
-                        const b64 = String(file?.b64 || '');
-                        const mimeType = String(file?.mime || 'application/octet-stream');
-                        const imageFile = base64ToFile(b64, name, mimeType);
-                        const tags = (textFiles.get(baseName) || currentTriggerWord || '').trim();
-                        const format = generationRecord?.preparation?.formats?.[name];
-                        dataset.push(createDatasetItem(imageFile, tags, format === 'tags' ? 'tags' : generationRecord ? 'caption' : 'tags'));
-                    } catch (error) {
-                        console.error('Failed to load item', file?.name, error);
-                    }
+                batchDraft = null;
+                dataset = imageFiles.map(imageFile => {
+                    const name = imageFile.name;
+                    const baseName = name.replace(/\.[^/.]+$/, '');
+                    const tags = (textFiles.get(baseName) || currentTriggerWord || '').trim();
+                    const format = generationRecord?.preparation?.formats?.[name];
+                    return createDatasetItem(imageFile, tags, format === 'tags' ? 'tags' : generationRecord ? 'caption' : 'tags');
                 });
 
                 datasetNameInput.value = dsName;
@@ -2581,12 +2579,12 @@ Limit the caption to ${maxWords} words or fewer.`;
             showNotification("Cleared all tags.");
         }
 
-        async function datasetArchive() {
+        async function datasetArchive(forWorkspace = false) {
             const zip = new JSZip();
             dataset.forEach(item => {
                 zip.file(item.file.name, item.file);
                 const txtName = item.file.name.replace(/\.[^/.]+$/, ".txt");
-                if (!isBlankOrTriggerOnly(item.tags, currentTriggerWord)) zip.file(txtName, item.tags);
+                if (!forWorkspace || !isBlankOrTriggerOnly(item.tags, currentTriggerWord)) zip.file(txtName, item.tags);
             });
             if (generationRecord) zip.file('generation.json', JSON.stringify({...generationRecord,
                 preparation: {trigger: currentTriggerWord, formats: Object.fromEntries(dataset.map(item => [item.file.name, item.type]))}}, null, 2));
@@ -2618,7 +2616,7 @@ Limit the caption to ${maxWords} words or fewer.`;
 
             try {
                 const form = new FormData();
-                form.append('file', await datasetArchive(), 'dataset.zip');
+                form.append('file', await datasetArchive(true), 'dataset.zip');
                 const response = await fetchWithTimeout(`/api/tagpilot/save?name=${encodeURIComponent(name)}`, {method: 'POST', body: form});
                 if (!response.ok) throw new Error(await parseResponseError(response));
                 const saved = await response.json();
@@ -2715,13 +2713,16 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         function showDraftStatus() {
+            for (const section of document.getElementById('workspace').children) {
+                if (section.id !== 'draft-recovery') section.inert = Boolean(savedDraft);
+            }
             document.getElementById('draft-recovery').classList.toggle('quiet', hostAdapter.embed && !savedDraft && !draftError && !draftBypass && !batchDraft?.pending.length);
             document.getElementById('draft-restore').hidden = !savedDraft;
             document.getElementById('draft-discard').hidden = !savedDraft;
             document.getElementById('draft-resume').hidden = !batchDraft || batchBusy || batchDraft.pending.length === 0;
             document.getElementById('draft-without').hidden = !draftError || draftBypass || batchBusy;
             document.getElementById('draft-status').textContent = draftBypass ? 'Recovery is off. Keep this page open and save or export before leaving.' : draftError || (savedDraft
-                ? `A draft of ${savedDraft.name || 'Untitled dataset'} is available. Restore it to recover edits and unfinished captions.`
+                ? `A draft of ${savedDraft.name || 'Untitled dataset'} is available. Restore or discard it before editing.`
                 : draftWrites ? 'Saving browser draft…' : batchDraft?.pending.length
                     ? `${isBatchProcessing ? 'Captioning' : 'Paused'} · ${batchDraft.pending.length} images unfinished. ${batchDraft.error || ''}`
                     : 'Browser draft saved. Review your captions, then export or save.');
@@ -2811,12 +2812,12 @@ Limit the caption to ${maxWords} words or fewer.`;
                 hostAdapter.progress(succeeded, total, errors.length);
             }
 
-            renderTagViewer();
             isBatchProcessing = false;
             batchBusy = false;
+            renderTagViewer();
             closeModal();
             showDraftStatus();
-            hostAdapter.finish(errors.length ? (succeeded ? 'succeeded' : 'failed') : batch.pending.length ? 'stopped' : 'succeeded', succeeded, total, errors.length);
+            hostAdapter.finish(errors.length ? 'failed' : batch.pending.length ? 'stopped' : 'succeeded', succeeded, total, errors.length);
             showNotification(errors.length ? `Paused: ${errors[0]}` : batch.pending.length ? 'Paused. Completed captions are kept; resume when ready.' : completeMessage, errors.length ? 12000 : 3000);
         }
 
@@ -3202,13 +3203,14 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         const tagpilotStarted = (async function initFromQuery() {
-            await hostAdapter.start();
             try {
                 savedDraft = await draftStore.open();
                 if (!savedDraft?.items.length) savedDraft = null;
                 draftReady = !savedDraft;
             } catch (error) { draftError = error.message + ' Draft recovery is unavailable; keep this page open.'; }
+            await hostAdapter.start();
             showDraftStatus();
+            document.getElementById('workspace').inert = false;
             const params = new URLSearchParams(window.location.search);
             const datasetName = params.get('dataset');
             if (hostAdapter.active && isValidDatasetName(datasetName)) {
