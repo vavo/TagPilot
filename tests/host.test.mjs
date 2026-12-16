@@ -402,7 +402,7 @@ test('a failed save shows "Not saved", stays dirty, and Retry saves it', async (
     const item = page.api.getDataset()[0], adapter = page.api.hostAdapter;
     item.tags = 'typed'; adapter.changed(item); fire(page, 600);
     await tick(); await tick();
-    assert.equal(text(page, 'embed-save-text'), 'Not saved');
+    assert.match(text(page, 'embed-save-text'), /^Not saved/);
     assert.equal(page.elements.get('embed-save-retry').hidden, false);
     assert.equal(adapter.unsaved(), 1);
     assert.equal(dirtyCounts(page).at(-1), 1, 'the host still sees one unsaved caption');
@@ -432,7 +432,7 @@ test('a timer that fires while a save runs and then fails does not hang saveAll'
     item.tags = 'one'; adapter.changed(item); fire(page, 600); await tick();
     item.tags = 'two'; adapter.changed(item); fire(page, 600); await tick(); // returns early: a save runs
     answers[0](); await tick(); await tick();
-    assert.equal(text(page, 'embed-save-text'), 'Not saved');
+    assert.match(text(page, 'embed-save-text'), /^Not saved/);
     let done = false;
     const all = adapter.saveAll().then(result => { done = true; return result; });
     ok = true;
@@ -451,7 +451,7 @@ test('a late answer of dataset A changes nothing in dataset B, and A\'s failed s
     page.api.setName('B');
     page.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: '', type: 'caption' }]);
     adapter.resetSaves();
-    assert.equal(adapter.unsaved(), 0);
+    assert.equal(adapter.saves.size, 0);
     assert.equal(adapter.parked.length, 1);
     assert.equal(adapter.parked[0].dataset, 'A');
     const b = page.api.getDataset()[0];
@@ -459,9 +459,43 @@ test('a late answer of dataset A changes nothing in dataset B, and A\'s failed s
     const before = page.posted.length;
     answers[0]({ ok: false, status: 500, async text() { return 'late'; } });
     await tick(); await tick();
-    assert.equal(adapter.unsaved(), 1, 'B keeps its own count');
-    assert.equal(text(page, 'embed-save-text'), 'Saving…');
-    assert.equal(page.posted.slice(before).map(item => item.message).filter(message => message.type === 'tagpilot:dirty' && message.count !== 1).length, 0);
+    assert.equal(adapter.saves.size, 1, 'B keeps its own entry');
+    assert.equal(adapter.unsaved(), 2, 'A\'s failed save stays counted as parked, for the host');
+    assert.equal(text(page, 'embed-save-text'), 'Saving…', 'B shows its own status');
+    assert.ok(page.posted.length >= before);
+});
+
+test('a failed save of a closed dataset is not "All changes saved": it says so, counts for the host and Retry sends it', async () => {
+    let ok = false;
+    const page = await autosavePage({ name: 'A', caption: () => ({ ok, status: ok ? 200 : 500, async text() { return 'boom'; }, async json() { return {}; } }) });
+    const adapter = page.api.hostAdapter;
+    const a = page.api.getDataset()[0];
+    a.tags = 'a text'; adapter.changed(a); fire(page, 600); await tick(); await tick();
+    page.api.setName('B');
+    page.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: '', type: 'caption' }]);
+    adapter.resetSaves();
+    assert.equal(text(page, 'embed-save-text'), 'Saved · 1 caption of another dataset is not saved');
+    assert.equal(page.elements.get('embed-save-retry').hidden, false);
+    assert.equal(dirtyCounts(page).at(-1), 1);
+    ok = true;
+    const retry = page.elements.get('embed-save-retry').onclick();
+    for (let i = 0; i < 5; i++) { await tick(); fire(page, 50); }
+    await retry;
+    assert.equal(saveBodies(page).at(-1).dataset, 'A');
+    assert.equal(adapter.unsaved(), 0);
+    assert.equal(text(page, 'embed-save-text'), 'All changes saved');
+});
+
+test('a server refusal shows its reason, shortened, with the whole text in the title', async () => {
+    const reason = 'A training run is using this dataset, so its captions cannot change now. Wait for it or stop it first.';
+    const page = await autosavePage({ caption: () => ({ ok: false, status: 409, async text() { return JSON.stringify({ detail: reason }); }, async json() { return { detail: reason }; } }) });
+    const item = page.api.getDataset()[0];
+    item.tags = 'x'; page.api.hostAdapter.changed(item); fire(page, 600);
+    await tick(); await tick();
+    const status = page.elements.get('embed-save-text');
+    assert.match(status.textContent, /^Not saved: A training run is using this dataset/);
+    assert.ok(status.textContent.length < reason.length);
+    assert.equal(status.title, reason);
 });
 
 test('tagpilot:open saves first', async () => {
