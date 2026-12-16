@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { loadTagPilot, hostFetch, readHtml, ORIGIN } from './harness.mjs';
 
 const apiCalls = (calls) => calls.filter(call => String(call.url).includes('/api/'));
@@ -290,7 +291,10 @@ test('a stalled LoRA Pilot load ends as an error, not a stuck loader', async () 
     assert.match(html, /await fetchWithTimeout\(`\/api\/tagpilot\/load/);
     assert.match(html, /await fetchWithTimeout\(`\/api\/tagpilot\/save/);
     assert.match(html, /await fetchWithTimeout\('\/api\/tagpilot\/generate'/);
-    assert.equal((html.match(/fetch\([`'"]\/api\//g) || []).length, 0, 'no /api/ call without a time limit');
+    // The one bare fetch is the keepalive flush when the page closes: a timeout would not help there.
+    const bare = html.match(/fetch\([`'"]\/api\/[^\n]*/g) || [];
+    assert.equal(bare.length, 1, 'no /api/ call without a time limit');
+    assert.match(bare[0], /keepalive: true/);
 });
 
 test('a load answer without a files list shows an error', async () => {
@@ -334,4 +338,197 @@ test('saving settings updates the embedded captioner and disclosure immediately'
     page.api.saveSettings();
     assert.equal(page.elements.get('embed-captioner').value, 'gemini');
     assert.match(page.elements.get('embed-intro-note').textContent, /goes to that service/);
+});
+
+// ---- Captions autosave in embed mode (v3.2) ----
+const saveCalls = (page) => page.fetchCalls.filter(call => call.url === '/api/tagpilot/caption');
+const saveBodies = (page) => saveCalls(page).map(call => JSON.parse(call.body));
+const tick = () => new Promise(resolve => setImmediate(resolve));
+// Runs the timers that wait: the 600 ms typing pause (all=false) or also the 50 ms poll of saveAll.
+const fire = (page, ms) => page.timers.filter(timer => !timer.cancelled && !timer.fired && (!ms || timer.ms === ms))
+    .forEach(timer => { timer.fired = true; timer.callback(); });
+const dirtyCounts = (page) => page.posted.map(item => item.message).filter(message => message.type === 'tagpilot:dirty').map(message => message.count);
+const text = (page, id) => page.elements.get(id).textContent;
+
+async function autosavePage({ caption, trigger = '', name = 'ds' } = {}) {
+    const page = await embedPage({ manualTimers: true, apiHandler: (url, options) => {
+        if (url !== '/api/tagpilot/caption') return null;
+        if (caption) return caption(JSON.parse(options.body));
+        return { ok: true, status: 200, async json() { return {}; } };
+    } });
+    page.api.setName(name);
+    page.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: '', type: 'caption' }]);
+    page.api.hostAdapter.resetSaves();
+    if (trigger) setTrigger(page, trigger);
+    return page;
+}
+const setTrigger = (page, word) => vm.runInContext(`currentTriggerWord = ${JSON.stringify(word)}`, page.context);
+
+test('typing queues an autosave after the pause and the status ends as saved', async () => {
+    const page = await autosavePage();
+    const item = page.api.getDataset()[0];
+    item.tags = 'a robot';
+    page.api.hostAdapter.changed(item);
+    assert.equal(saveCalls(page).length, 0, 'waits for the pause');
+    assert.equal(text(page, 'embed-save-text'), 'Saving…');
+    assert.equal(dirtyCounts(page).at(-1), 1);
+    fire(page, 600);
+    await tick();
+    assert.deepEqual(saveBodies(page), [{ dataset: 'ds', image: 'a.png', text: 'a robot' }]);
+    assert.equal(text(page, 'embed-save-text'), 'All changes saved');
+    assert.equal(dirtyCounts(page).at(-1), 0);
+});
+
+test('overlapping saves of one image end with the last text, even when the answers come in reverse', async () => {
+    const answers = [];
+    const page = await autosavePage({ caption: () => new Promise(resolve => answers.push(() => resolve({ ok: true, status: 200 }))) });
+    const item = page.api.getDataset()[0], adapter = page.api.hostAdapter;
+    item.tags = 'first'; adapter.changed(item); fire(page, 600);
+    await tick();
+    item.tags = 'second'; adapter.changed(item); fire(page, 600);
+    await tick();
+    assert.equal(saveCalls(page).length, 1, 'one request at a time for one image');
+    answers[0](); await tick(); await tick();
+    assert.deepEqual(saveBodies(page).map(body => body.text), ['first', 'second']);
+    assert.equal(adapter.unsaved(), 1);
+    answers[1](); await tick(); await tick();
+    assert.equal(adapter.unsaved(), 0);
+    assert.equal(saveBodies(page).at(-1).text, 'second');
+});
+
+test('a failed save shows "Not saved", stays dirty, and Retry saves it', async () => {
+    let ok = false;
+    const page = await autosavePage({ caption: () => ({ ok, status: ok ? 200 : 500, async text() { return 'boom'; }, async json() { return {}; } }) });
+    const item = page.api.getDataset()[0], adapter = page.api.hostAdapter;
+    item.tags = 'typed'; adapter.changed(item); fire(page, 600);
+    await tick(); await tick();
+    assert.equal(text(page, 'embed-save-text'), 'Not saved');
+    assert.equal(page.elements.get('embed-save-retry').hidden, false);
+    assert.equal(adapter.unsaved(), 1);
+    assert.equal(dirtyCounts(page).at(-1), 1, 'the host still sees one unsaved caption');
+    ok = true;
+    const retry = page.elements.get('embed-save-retry').onclick();
+    await tick(); fire(page, 50); await retry;
+    assert.equal(adapter.unsaved(), 0);
+    assert.equal(text(page, 'embed-save-text'), 'All changes saved');
+    assert.equal(saveBodies(page).at(-1).text, 'typed');
+});
+
+test('a trigger-only caption is sent as empty text', async () => {
+    const page = await autosavePage();
+    const item = page.api.getDataset()[0];
+    setTrigger(page, 'ohwx');
+    item.tags = 'ohwx';
+    page.api.hostAdapter.changed(item); fire(page, 600);
+    await tick();
+    assert.deepEqual(saveBodies(page), [{ dataset: 'ds', image: 'a.png', text: '' }]);
+});
+
+test('a timer that fires while a save runs and then fails does not hang saveAll', async () => {
+    let ok = false;
+    const answers = [];
+    const page = await autosavePage({ caption: () => new Promise(resolve => answers.push(() => resolve({ ok, status: ok ? 200 : 500, async text() { return 'boom'; } }))) });
+    const item = page.api.getDataset()[0], adapter = page.api.hostAdapter;
+    item.tags = 'one'; adapter.changed(item); fire(page, 600); await tick();
+    item.tags = 'two'; adapter.changed(item); fire(page, 600); await tick(); // returns early: a save runs
+    answers[0](); await tick(); await tick();
+    assert.equal(text(page, 'embed-save-text'), 'Not saved');
+    let done = false;
+    const all = adapter.saveAll().then(result => { done = true; return result; });
+    ok = true;
+    for (let i = 0; i < 10 && !done; i++) { await tick(); answers.splice(0).forEach(answer => answer()); await tick(); fire(page, 50); }
+    assert.equal(await all, true);
+    assert.equal(saveBodies(page).at(-1).text, 'two');
+});
+
+test('a late answer of dataset A changes nothing in dataset B, and A\'s failed save is parked', async () => {
+    const answers = [];
+    const page = await autosavePage({ name: 'A', caption: () => new Promise(resolve => answers.push(resolve)) });
+    const adapter = page.api.hostAdapter;
+    const a = page.api.getDataset()[0];
+    a.tags = 'a text'; adapter.changed(a); fire(page, 600); await tick();
+    assert.equal(saveBodies(page)[0].dataset, 'A');
+    page.api.setName('B');
+    page.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: '', type: 'caption' }]);
+    adapter.resetSaves();
+    assert.equal(adapter.unsaved(), 0);
+    assert.equal(adapter.parked.length, 1);
+    assert.equal(adapter.parked[0].dataset, 'A');
+    const b = page.api.getDataset()[0];
+    b.tags = 'b text'; adapter.changed(b);
+    const before = page.posted.length;
+    answers[0]({ ok: false, status: 500, async text() { return 'late'; } });
+    await tick(); await tick();
+    assert.equal(adapter.unsaved(), 1, 'B keeps its own count');
+    assert.equal(text(page, 'embed-save-text'), 'Saving…');
+    assert.equal(page.posted.slice(before).map(item => item.message).filter(message => message.type === 'tagpilot:dirty' && message.count !== 1).length, 0);
+});
+
+test('tagpilot:open saves first', async () => {
+    const answers = [];
+    const page = await autosavePage({ caption: () => new Promise(resolve => answers.push(resolve)) });
+    const item = page.api.getDataset()[0], adapter = page.api.hostAdapter;
+    item.tags = 'unsaved'; adapter.changed(item);
+    page.send({ type: 'tagpilot:open', dataset: 'other' });
+    await tick(); await tick();
+    assert.equal(saveBodies(page).length, 1, 'the save starts at once');
+    assert.equal(page.loads().length, 0, 'the load waits for the save');
+    answers[0]({ ok: true, status: 200 });
+    for (let i = 0; i < 5; i++) { await tick(); fire(page, 50); }
+    assert.deepEqual(page.loads().map(call => call.url), ['/api/tagpilot/load?name=other&limit=0']);
+});
+
+test('leaving the page flushes every caption with keepalive', async () => {
+    const page = await autosavePage();
+    setTrigger(page, 'ohwx');
+    const item = page.api.getDataset()[0];
+    item.tags = 'ohwx'; page.api.hostAdapter.changed(item);
+    page.windowListeners.pagehide.forEach(fn => fn());
+    const call = saveCalls(page)[0];
+    assert.equal(call.keepalive, true);
+    assert.deepEqual(JSON.parse(call.body), { dataset: 'ds', image: 'a.png', text: '' });
+});
+
+test('the embed has no Save to workspace button and no "Loaded dataset" toast', async () => {
+    const page = await embedPage({ apiHandler: (url) => url.startsWith('/api/tagpilot/load')
+        ? { ok: true, status: 200, async json() { return { files: [{ name: 'a.png', mime: 'image/png', b64: 'AAAA' }] }; } } : null });
+    assert.equal(page.elements.get('save-workspace-button').removed, true);
+    await page.api.hostAdapter.loadDataset('portraits');
+    assert.equal(page.api.getDataset().length, 1);
+    assert.doesNotMatch(text(page, 'notification-text'), /Loaded dataset/);
+    // Without embed the toast and the button stay.
+    const full = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch((url) => url.startsWith('/api/tagpilot/load')
+        ? { ok: true, status: 200, async json() { return { files: [{ name: 'a.png', mime: 'image/png', b64: 'AAAA' }] }; } } : null) });
+    await full.api.hostAdapter.loadDataset('portraits');
+    assert.equal(full.elements.get('save-workspace-button').removed, undefined);
+    assert.match(text(full, 'notification-text'), /Loaded dataset portraits/);
+});
+
+test('the embed sends tagpilot:height when the page height changes', async () => {
+    const page = await embedPage();
+    const heights = () => page.posted.map(item => item.message).filter(message => message.type === 'tagpilot:height').map(message => message.px);
+    assert.deepEqual(heights(), [640]);
+    page.body.height = 812.3;
+    page.resizeCallbacks.forEach(fn => fn());
+    page.resizeCallbacks.forEach(fn => fn());
+    assert.deepEqual(heights(), [640, 813], 'sent once per change');
+});
+
+test('standalone mode never calls /api/tagpilot/caption and host mode without embed keeps Save to workspace', async () => {
+    const standalone = await loadTagPilot({ protocol: 'http:', search: '?embed=1', fetchHandler: async () => ({ ok: false, status: 404, async json() { return {}; } }) });
+    standalone.api.setName('ds');
+    standalone.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: 'x', type: 'tags' }]);
+    standalone.api.hostAdapter.changed(standalone.api.getDataset()[0]);
+    standalone.windowListeners.pagehide?.forEach(fn => fn());
+    assert.equal(standalone.fetchCalls.some(call => String(call.url).includes('/api/')), false);
+    assert.equal(standalone.posted.length, 0);
+
+    const host = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch() });
+    assert.equal(host.api.hostAdapter.embed, false);
+    assert.equal(host.elements.get('save-workspace-button').removed, undefined);
+    host.api.setName('ds');
+    host.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: 'x', type: 'tags' }]);
+    host.api.hostAdapter.changed(host.api.getDataset()[0]);
+    assert.equal(saveCalls(host).length, 0, 'no autosave outside the embed');
+    assert.equal(host.timers.length, 0);
 });

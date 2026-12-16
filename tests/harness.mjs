@@ -42,7 +42,7 @@ export async function loadTagPilot({
         return elements.get(id);
     };
     const fetchCalls = [], posted = [], timers = [], windowListeners = {}, hostParts = [];
-    const cropperInstances = [], croppedCanvasRequests = [];
+    const cropperInstances = [], croppedCanvasRequests = [], resizeCallbacks = [], body = { height: 640 };
     const clock = { now: 1000 };
     const localStore = new Map(Object.entries({ selectedModel, ...initialStore }));
     const parentWindow = {
@@ -87,11 +87,13 @@ export async function loadTagPilot({
         JSZip: class { file() {} async generateAsync() { return 'zip'; } },
         Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
         MutationObserver: class { observe() {} },
+        ResizeObserver: class { constructor(callback) { resizeCallbacks.push(callback); } observe() {} },
         document: {
             getElementById: getElement,
             createElement: (tag) => Object.assign(makeElement(tag), tag === 'link' ? { rel: '' } : {}),
             addEventListener() {},
             documentElement,
+            body: { getBoundingClientRect: () => ({ height: body.height }) },
             head: makeElement('head'),
             querySelector(selector) {
                 if (selector === 'input[name="tag-mode"]:checked') return { value: 'overwrite' };
@@ -152,7 +154,7 @@ export async function loadTagPilot({
     if (localStore.get('vllmEndpoint') === undefined) localStore.set('vllmEndpoint', 'https://pod-8000.proxy.runpod.net/v1/chat/completions');
     return {
         context, api, elements, fetchCalls, localStore, cropperInstances, croppedCanvasRequests,
-        posted, timers, clock, hostParts, windowListeners, parentWindow, parent: parentWindow,
+        posted, timers, clock, body, resizeCallbacks, hostParts, windowListeners, parentWindow, parent: parentWindow,
         // Sends one message to the page as the browser would.
         send(data, extra = {}) {
             const event = { origin: ORIGIN, source: parentWindow, data, ...extra };
