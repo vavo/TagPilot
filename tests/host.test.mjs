@@ -86,6 +86,23 @@ async function embedPage(extra = {}) {
     return page;
 }
 
+test('plain HTTP starts captioning without a draft prompt', async () => {
+    const page = await embedPage({ protocol: 'http:', isSecureContext: false,
+        apiHandler: () => ({ ok: true, json: async () => ({ text: 'an orange robot' }) }) });
+    assert.equal(page.elements.get('draft-without').hidden, true);
+    assert.match(page.elements.get('draft-status').textContent, /recovery is off/i);
+    page.api.setDataset([{ file: { name: 'robot.png', type: 'image/png' }, tags: '', type: 'caption' }]);
+    await page.api.startBatchCaptioning();
+    assert.equal(page.api.getDataset()[0].tags, 'an orange robot');
+});
+
+test('HTTP localhost still warns when another tab owns the draft', async () => {
+    const locks = { request: async (name, options, callback) => callback(null) };
+    const page = await embedPage({ protocol: 'http:', isSecureContext: true, locks });
+    assert.match(page.elements.get('draft-status').textContent, /Another TagPilot tab/);
+    assert.equal(page.elements.get('draft-without').hidden, false);
+});
+
 test('tagpilot:open with a good dataset loads it from the API', async () => {
     const page = await embedPage();
     page.send({ type: 'tagpilot:open', dataset: 'portraits', trigger: 'ohwx', captioner: 'claude' });
