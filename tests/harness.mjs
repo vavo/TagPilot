@@ -29,7 +29,7 @@ export async function readHtml() {
 
 export async function loadTagPilot({
     selectedModel = 'openai', initialStore = {}, fetchHandler, protocol = 'file:', search = '',
-    parentOrigin = ORIGIN, parent = true, manualTimers = false, isSecureContext, locks,
+    parentOrigin = ORIGIN, parent = true, manualTimers = false, isSecureContext, locks, indexedDB,
 } = {}) {
     const html = await readHtml();
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1])
@@ -63,7 +63,7 @@ export async function loadTagPilot({
     const documentElement = { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => 'light' };
 
     const context = {
-        console, URLSearchParams, AbortController, Blob, atob, btoa, TextDecoder, Uint8Array, JSON, Promise,
+        console, URLSearchParams, AbortController, Blob, atob, btoa, TextDecoder, Uint8Array, JSON, Promise, structuredClone, indexedDB,
         setTimeout: (callback, ms) => {
             if (manualTimers) { timers.push({ callback, ms }); return timers.length; }
             callback();
@@ -132,7 +132,7 @@ export async function loadTagPilot({
     for (const source of scripts) vm.runInContext(source, context);
     vm.runInContext(`globalThis.__tagpilotTest = {
         started: tagpilotStarted, hostAdapter, isValidDatasetName,
-        openSettings, updateSettingsFields, saveSettings, generateTags, getTagModel, getCaptionModel,
+        openSettings, updateSettingsFields, render, saveSettings, generateTags, getTagModel, getCaptionModel,
         openCrop, saveCrop, applyVllmModelPreset, getTextProviderIds, autotagSingle, captionSingle,
         showPreview, cropPreviewImage, startBatchTagging, startBatchCaptioning, handleSaveToWorkspace,
         stopBatch: stopBatchProcessing, parseTags, formatTags, mergeTags, withTriggerWord, withoutTriggerWord,
@@ -161,6 +161,40 @@ export async function loadTagPilot({
         },
     };
 }
+
+// A small in-memory IndexedDB for the draft store. Pass the same one to a second loadTagPilot to reload the page.
+export function fakeIndexedDB() {
+    const databases = new Map();
+    const request = result => { const r = {}; setImmediate(() => { r.result = result; r.onsuccess?.(); }); return r; };
+    const database = data => {
+        const store = name => { if (!data.has(name)) data.set(name, new Map()); return data.get(name); };
+        return {
+            createObjectStore: name => store(name),
+            transaction() {
+                const transaction = { objectStore: name => ({
+                    get: key => request(name === 'draft' && store(name).has(key) ? structuredClone(store(name).get(key)) : store(name).get(key)),
+                    put: (value, key) => { store(name).set(key, value); return request(key); },
+                    delete: key => { store(name).delete(key); return request(undefined); },
+                    clear: () => { store(name).clear(); return request(undefined); },
+                }) };
+                setImmediate(() => transaction.oncomplete?.());
+                return transaction;
+            },
+        };
+    };
+    return {
+        databases,
+        open(name) {
+            const r = {};
+            const fresh = !databases.has(name);
+            if (fresh) databases.set(name, new Map());
+            setImmediate(() => { r.result = database(databases.get(name)); if (fresh) r.onupgradeneeded?.(); r.onsuccess?.(); });
+            return r;
+        },
+    };
+}
+
+export const freeLocks = { request: async (name, options, callback) => callback({}) };
 
 export function deferred() {
     let resolve;

@@ -10,6 +10,10 @@
 - New messages to the parent: `tagpilot:dirty` `{count}` (how many captions are not saved) and `tagpilot:height` `{px}` (the page height, so the parent can size the frame).
 - The embed keeps a browser draft only for an unfinished batch.
 - Added tests for autosave, overlapping saves, failed saves, dataset switches, `pagehide` and the two new messages.
+- Each image of each dataset has one save queue, also after you open another dataset and come back. The reopened image shows its text that is not saved yet, and a newer edit replaces an older failed one, so Retry never writes older text.
+- A trigger word change saves a caption that is only the new trigger word as empty text.
+- The embed has its own browser draft. It is cleared when the batch finishes or when you discard it, so a reload does not offer a finished batch again. Discard unlocks the editor at once. The full-page draft stays as it is.
+- The embed has no Crop. It saves captions only, so a crop would be lost when you continue. The full page keeps Crop.
 
 ## v3.1 - 2026-12-14
 

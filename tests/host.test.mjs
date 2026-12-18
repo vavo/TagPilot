@@ -458,7 +458,7 @@ test('a timer that fires while a save runs and then fails does not hang saveAll'
     assert.equal(saveBodies(page).at(-1).text, 'two');
 });
 
-test('a late answer of dataset A changes nothing in dataset B, and A\'s failed save is parked', async () => {
+test('a late answer of dataset A changes nothing in dataset B, and A\'s failed save stays in its own queue', async () => {
     const answers = [];
     const page = await autosavePage({ name: 'A', caption: () => new Promise(resolve => answers.push(resolve)) });
     const adapter = page.api.hostAdapter;
@@ -468,16 +468,16 @@ test('a late answer of dataset A changes nothing in dataset B, and A\'s failed s
     page.api.setName('B');
     page.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: '', type: 'caption' }]);
     adapter.resetSaves();
-    assert.equal(adapter.saves.size, 0);
-    assert.equal(adapter.parked.length, 1);
-    assert.equal(adapter.parked[0].dataset, 'A');
+    assert.deepEqual([...adapter.saves.values()].map(entry => entry.dataset), ['A'], 'A keeps its own queue');
+    assert.equal(text(page, 'embed-save-text'), 'Saved · 1 caption of another dataset is not saved');
     const b = page.api.getDataset()[0];
     b.tags = 'b text'; adapter.changed(b);
     const before = page.posted.length;
     answers[0]({ ok: false, status: 500, async text() { return 'late'; } });
     await tick(); await tick();
-    assert.equal(adapter.saves.size, 1, 'B keeps its own entry');
-    assert.equal(adapter.unsaved(), 2, 'A\'s failed save stays counted as parked, for the host');
+    assert.equal(b.tags, 'b text', 'A\'s answer does not touch B');
+    assert.deepEqual([...adapter.saves.values()].map(entry => entry.dataset).sort(), ['A', 'B'], 'B keeps its own entry');
+    assert.equal(adapter.unsaved(), 2, 'A\'s failed save stays counted, for the host');
     assert.equal(text(page, 'embed-save-text'), 'Saving…', 'B shows its own status');
     assert.ok(page.posted.length >= before);
 });
@@ -582,4 +582,85 @@ test('standalone mode never calls /api/tagpilot/caption and host mode without em
     host.api.hostAdapter.changed(host.api.getDataset()[0]);
     assert.equal(saveCalls(host).length, 0, 'no autosave outside the embed');
     assert.equal(host.timers.length, 0);
+});
+
+// ---- Review of TagPilot#7 (2026-12-17) ----
+// A small caption server: it keeps the last text of each dataset/image, and fails while down is true.
+function captionServer(files = { A: ['a.png'], B: ['b.png'] }) {
+    const server = { down: false, stored: {} };
+    server.handler = (url, options) => {
+        if (url.startsWith('/api/tagpilot/load')) {
+            const name = new URLSearchParams(url.split('?')[1]).get('name');
+            const out = (files[name] || []).flatMap(image => {
+                const caption = server.stored[`${name}/${image}`];
+                return [{ name: image, mime: 'image/png', b64: 'AAAA' }, ...(caption ? [{ name: image.replace(/\.png$/, '.txt'), b64: btoa(caption) }] : [])];
+            });
+            return { ok: true, status: 200, async json() { return { files: out }; } };
+        }
+        if (url !== '/api/tagpilot/caption') return null;
+        if (server.down) return { ok: false, status: 503, async text() { return 'down'; } };
+        const body = JSON.parse(options.body);
+        server.stored[`${body.dataset}/${body.image}`] = body.text;
+        return { ok: true, status: 200, async json() { return {}; } };
+    };
+    return server;
+}
+async function settle(page, rounds = 8) {
+    for (let i = 0; i < rounds; i++) { await tick(); fire(page, 50); await tick(); }
+}
+const typeCaption = (page, value) => {
+    const item = page.api.getDataset()[0];
+    item.tags = value;
+    page.api.hostAdapter.changed(item);
+};
+
+test('A → B → A: Retry after a newer saved edit keeps the newer caption', async () => {
+    const server = captionServer();
+    const page = await embedPage({ manualTimers: true, apiHandler: server.handler });
+    page.send({ type: 'tagpilot:open', dataset: 'A' }); await settle(page);
+    server.down = true;
+    typeCaption(page, 'old'); fire(page, 600); await settle(page);
+    assert.match(text(page, 'embed-save-text'), /^Not saved/);
+    page.send({ type: 'tagpilot:open', dataset: 'B' }); await settle(page);
+    page.send({ type: 'tagpilot:open', dataset: 'A' }); await settle(page);
+    assert.equal(page.api.getDataset()[0].tags, 'old', 'the reopened image shows the text that is not saved');
+    server.down = false;
+    typeCaption(page, 'new'); fire(page, 600); await settle(page);
+    assert.equal(server.stored['A/a.png'], 'new');
+    const retry = page.elements.get('embed-save-retry').onclick();
+    await settle(page); await retry; await settle(page);
+    assert.equal(server.stored['A/a.png'], 'new', 'Retry must not write the older text');
+    assert.equal(saveBodies(page).at(-1).text, 'new');
+    assert.equal(page.api.getDataset()[0].tags, 'new');
+    assert.equal(text(page, 'embed-save-text'), 'All changes saved');
+    assert.equal(page.api.hostAdapter.unsaved(), 0);
+});
+
+test('a trigger change on an unlabeled image sends empty text', async () => {
+    const server = captionServer({ R: ['d.png', 'a.png'] });
+    server.stored['R/a.png'] = 'rbt, red robot';
+    const page = await embedPage({ apiHandler: server.handler });
+    page.send({ type: 'tagpilot:open', dataset: 'R', trigger: 'rbt' }); await settle(page);
+    assert.equal(page.api.getDataset()[0].tags, 'rbt');
+    const input = page.elements.get('trigger-word-input');
+    input.value = 'newtrigger';
+    input.listeners.input.forEach(fn => fn({ target: input }));
+    await settle(page);
+    const bodies = Object.fromEntries(saveBodies(page).map(body => [body.image, body.text]));
+    assert.equal(bodies['d.png'], '', 'an image with only the trigger has no caption');
+    assert.equal(bodies['a.png'], 'newtrigger, red robot');
+});
+
+test('the embed has no Crop: the preview hides it and a crop never opens', async () => {
+    const server = captionServer({ R: ['a.png'] });
+    const page = await embedPage({ apiHandler: server.handler });
+    page.send({ type: 'tagpilot:open', dataset: 'R' }); await settle(page);
+    assert.equal(page.elements.get('preview-crop').removed, true);
+    page.api.showPreview('blob:mock', page.api.getDataset()[0].id);
+    page.api.cropPreviewImage();
+    page.api.openCrop(page.api.getDataset()[0].id);
+    assert.notEqual(page.elements.get('crop-modal').style.display, 'flex');
+    assert.equal(page.cropperInstances.length, 0);
+    const full = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch() });
+    assert.equal(full.elements.get('preview-crop').removed, undefined, 'the full page keeps Crop');
 });
