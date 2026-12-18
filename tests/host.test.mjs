@@ -600,6 +600,7 @@ function captionServer(files = { A: ['a.png'], B: ['b.png'] }) {
         if (url !== '/api/tagpilot/caption') return null;
         if (server.down) return { ok: false, status: 503, async text() { return 'down'; } };
         const body = JSON.parse(options.body);
+        if (!(files[body.dataset] || []).includes(body.image)) return { ok: false, status: 404, async text() { return JSON.stringify({ detail: 'Image not found' }); } };
         server.stored[`${body.dataset}/${body.image}`] = body.text;
         return { ok: true, status: 200, async json() { return {}; } };
     };
@@ -663,4 +664,22 @@ test('the embed has no Crop: the preview hides it and a crop never opens', async
     assert.equal(page.cropperInstances.length, 0);
     const full = await loadTagPilot({ protocol: 'https:', search: '', fetchHandler: hostFetch() });
     assert.equal(full.elements.get('preview-crop').removed, undefined, 'the full page keeps Crop');
+});
+
+test('a reopened dataset without the image drops its failed save, so nothing stays unsaved forever', async () => {
+    const files = { A: ['a.png', 'b.png'], B: ['b.png'] };
+    const server = captionServer(files);
+    const page = await embedPage({ manualTimers: true, apiHandler: server.handler });
+    page.send({ type: 'tagpilot:open', dataset: 'A' }); await settle(page);
+    server.down = true;
+    typeCaption(page, 'old'); fire(page, 600); await settle(page);
+    page.send({ type: 'tagpilot:open', dataset: 'B' }); await settle(page);
+    assert.equal(page.api.hostAdapter.unsaved(), 1);
+    files.A = ['b.png']; // a.png is deleted on disk
+    server.down = false;
+    page.send({ type: 'tagpilot:open', dataset: 'A' }); await settle(page);
+    assert.equal(page.api.hostAdapter.unsaved(), 0);
+    assert.equal(dirtyCounts(page).at(-1), 0);
+    assert.equal(text(page, 'embed-save-text'), 'All changes saved');
+    assert.equal(await page.api.hostAdapter.saveAll(), true);
 });

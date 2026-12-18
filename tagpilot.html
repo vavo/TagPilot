@@ -1666,11 +1666,22 @@ Expected outcome is a human-readable continuous text consisting of several sente
             // A dataset opens. Captions of the one before send now, without waiting for the pause.
             // An image of the opened dataset with an entry takes it back: it shows the text that is not saved yet,
             // and a new edit goes into the same entry, after any request that still runs. So Retry can never send older text.
+            // An entry whose image the opened dataset no longer has is dropped, so it does not stay unsaved forever.
             resetSaves() {
                 const name = this.datasetName();
                 const items = new Map(dataset.map(item => [item.file.name, item]));
                 for (const [key, entry] of this.saves) {
-                    const item = entry.dataset === name && items.get(entry.item.file.name);
+                    if (entry.dataset !== name) {
+                        if (entry.timer) this.runSave(key);
+                        continue;
+                    }
+                    const item = items.get(entry.item.file.name);
+                    // The image is gone from the folder it was loaded from: its caption has nowhere to go.
+                    if (!item && !entry.running) {
+                        clearTimeout(entry.timer);
+                        this.saves.delete(key);
+                        continue;
+                    }
                     if (item && item !== entry.item) {
                         item.tags = entry.item.tags;
                         entry.item = item;
