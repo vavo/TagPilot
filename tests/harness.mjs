@@ -29,7 +29,7 @@ export async function readHtml() {
 
 export async function loadTagPilot({
     selectedModel = 'openai', initialStore = {}, fetchHandler, protocol = 'file:', search = '',
-    parentOrigin = ORIGIN, parent = true, manualTimers = false,
+    parentOrigin = ORIGIN, parent = true, manualTimers = false, isSecureContext, locks,
 } = {}) {
     const html = await readHtml();
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1])
@@ -113,7 +113,7 @@ export async function loadTagPilot({
             setItem: (key, value) => localStore.set(key, value),
             removeItem: (key) => localStore.delete(key),
         },
-        location,
+        location, navigator: { locks },
         fetch: async (url, options = {}) => {
             fetchCalls.push({ url, ...options });
             return (fetchHandler || defaultFetch)(url, options);
@@ -122,7 +122,7 @@ export async function loadTagPilot({
         URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
     };
     context.window = {
-        location, parent: parent ? parentWindow : null,
+        isSecureContext, location, parent: parent ? parentWindow : null,
         addEventListener: (name, fn) => { (windowListeners[name] ||= []).push(fn); },
         scrollTo() {}, scrollY: 0, postMessage() {},
     };
@@ -141,12 +141,11 @@ export async function loadTagPilot({
         setDataset(value) { dataset = value; ensureDatasetItemIds(); },
         getDataset() { return dataset; },
         setName(value) { datasetNameInput.value = value; },
-        recoveryOff() { draftReady = true; draftBypass = true; },
         getTrigger() { return currentTriggerWord; },
     };`, context);
     const api = context.__tagpilotTest;
     await api.started;
-    api.recoveryOff();
+    if (isSecureContext === undefined) getElement('draft-without').onclick();
     // Give API keys to the providers that need them.
     for (const model of ['gemini', 'grok', 'openai', 'claude', 'vllm', 'wd14']) {
         if (elements.has(`api-key-${model}`)) elements.get(`api-key-${model}`).value = initialStore[`${model}ApiKey`] || 'test-key';
