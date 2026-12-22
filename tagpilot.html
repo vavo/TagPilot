@@ -1652,7 +1652,7 @@ Expected outcome is a human-readable continuous text consisting of several sente
 
             // Every caption that is not on disk, of any dataset: leaving the page asks while any is not saved.
             unsaved() {
-                return this.saves.size + (Array.isArray(savedDraft?.unsaved) ? savedDraft.unsaved.length : 0);
+                return this.saves.size + draftUnsaved(savedDraft).length;
             },
 
             // Every caption not on disk, of any dataset, with the text to send. The browser draft stores them.
@@ -1667,16 +1667,17 @@ Expected outcome is a human-readable continuous text consisting of several sente
             },
 
             // After a reload, the captions that were not on disk go to the workspace again, each to its own dataset.
-            // An image of the open dataset shows the text and shares its queue with new edits.
+            // An image of the open dataset saves its restored text and shares its queue with new edits; one the open
+            // dataset no longer has is dropped, as in resetSaves. A record without text needs its image here.
             requeue(records) {
                 if (!this.embed) return;
                 const open = this.datasetName();
                 const items = new Map(dataset.map(item => [item.file.name, item]));
                 for (const {dataset: name, image, text} of records) {
-                    if (!isValidDatasetName(name) || typeof image !== 'string' || typeof text !== 'string') continue;
                     const key = `${name}\u0000${image}`;
                     const item = name === open ? items.get(image) : null;
                     if (item) this.changed(item);
+                    else if (name === open || text === null) continue;
                     else if (!this.saves.has(key)) this.saves.set(key, {item: {file: {name: image}, tags: text}, dataset: name, trigger: '',
                         running: false, failed: false, dirty: true, timer: null});
                     this.saves.get(key).keep = true;
@@ -1747,7 +1748,7 @@ Expected outcome is a human-readable continuous text consisting of several sente
                 const failed = Boolean(failedEntry);
                 const away = this.saves.size - here.length;
                 // A recovered draft still holds captions that never reached the workspace.
-                const waiting = Array.isArray(savedDraft?.unsaved) ? savedDraft.unsaved.length : 0;
+                const waiting = draftUnsaved(savedDraft).length;
                 const box = document.getElementById('embed-save-status');
                 const text = document.getElementById('embed-save-text');
                 box.hidden = !dataset.length && !waiting;
@@ -3335,6 +3336,15 @@ Limit the caption to ${maxWords} words or fewer.`;
                     : 'Browser draft saved. Review your captions, then export or save.');
         }
 
+        // The captions a stored draft still has to save, as {dataset, image, text}. A draft from before v3.2's last fix
+        // holds only image names of its own dataset; anything else that is not a valid record is ignored.
+        function draftUnsaved(draft) {
+            if (!Array.isArray(draft?.unsaved)) return [];
+            return draft.unsaved.map(record => typeof record === 'string' ? {dataset: draft.name, image: record, text: null} : record)
+                .filter(record => record && typeof record === 'object' && isValidDatasetName(record.dataset)
+                    && typeof record.image === 'string' && (typeof record.text === 'string' || record.text === null));
+        }
+
         async function saveBrowserDraft() {
             // The embed saves every caption to the workspace itself. Its browser draft only keeps an unfinished batch:
             // once the batch is done or discarded, the draft goes away, so a reload does not offer it again.
@@ -3367,7 +3377,7 @@ Limit the caption to ${maxWords} words or fewer.`;
             triggerWordInput.value = currentTriggerWord;
             generationRecord = savedDraft.generation;
             batchDraft = savedDraft.batch;
-            const unsaved = Array.isArray(savedDraft.unsaved) ? savedDraft.unsaved : [];
+            const unsaved = draftUnsaved(savedDraft);
             nextDatasetItemId = Math.max(0, ...dataset.map(item => Number(item.id.replace('item-', '')) || 0)) + 1;
             currentPage = 0; savedDraft = null; draftReady = true;
             if (generationRecord) sessionTagModel = sessionCaptionModel = 'local';
@@ -3863,7 +3873,7 @@ Limit the caption to ${maxWords} words or fewer.`;
                 if (!savedDraft?.items.length) savedDraft = null;
                 draftReady = !savedDraft;
             } catch (error) { draftError = error.message + ' Draft recovery is unavailable; keep this page open.'; }
-            if (hostAdapter.embed && !savedDraft?.batch?.pending?.length && !(Array.isArray(savedDraft?.unsaved) && savedDraft.unsaved.length)) { savedDraft = null; draftReady = true; }
+            if (hostAdapter.embed && !savedDraft?.batch?.pending?.length && !draftUnsaved(savedDraft).length) { savedDraft = null; draftReady = true; }
             showDraftStatus();
             document.getElementById('workspace').inert = false;
             const params = new URLSearchParams(window.location.search);
