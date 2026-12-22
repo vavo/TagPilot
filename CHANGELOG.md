@@ -14,6 +14,7 @@
 - A trigger word change saves a caption that is only the new trigger word as empty text.
 - The embed has its own browser draft. It is cleared when the batch finishes or when you discard it, so a reload does not offer a finished batch again. Discard unlocks the editor at once. The full-page draft stays as it is.
 - The embed has no Crop. It saves captions only, so a crop would be lost when you continue. The full page keeps Crop.
+- A caption whose save failed stays in the embed's browser draft. After a reload, Restore sends it to the workspace again. Until it is saved, the head says "Not saved", the train button stops and the draft stays.
 
 ## v3.1 - 2026-12-14
 
