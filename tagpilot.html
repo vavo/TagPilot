@@ -2573,10 +2573,14 @@ Limit the caption to ${maxWords} words or fewer.`;
 
         // DeepDanbooru needs no key, so nothing else tells the user that the image leaves the machine.
         // The first upload asks once and names the public Space; the answer is kept. Cancel sends nothing.
+        // Unreadable storage counts as "not asked yet"; when the answer cannot be kept, it still holds for this page.
+        let deepDanbooruAllowed = false;
         function allowDeepDanbooruUpload() {
-            if (localStorage.getItem('deepdanbooruConsent') === 'yes') return true;
+            if (deepDanbooruAllowed) return true;
+            try { if (localStorage.getItem('deepdanbooruConsent') === 'yes') return true; } catch (error) { /* ask */ }
             if (!confirm('DeepDanbooru sends each image to a public Hugging Face Space (hysts-deepdanbooru.hf.space), run by a third party. Send your images there?\n\nTo keep images private, cancel and choose another tag model in Settings.')) return false;
-            localStorage.setItem('deepdanbooruConsent', 'yes');
+            deepDanbooruAllowed = true;
+            try { localStorage.setItem('deepdanbooruConsent', 'yes'); } catch (error) { /* asks again after a reload */ }
             return true;
         }
 
@@ -3441,7 +3445,7 @@ Limit the caption to ${maxWords} words or fewer.`;
             const batch = recovered || newBatchDraft('tags', document.querySelector('input[name="tag-mode"]:checked').value,
                 getTagLimit(), getTagModel(), buildTagPrompt(getTagLimit()));
             const {limit: maxTags, mode} = batch;
-            if (batch.model === 'deepdanbooru' && !allowDeepDanbooruUpload()) return;
+            if (batch.model === 'deepdanbooru' && batch.pending.length && !allowDeepDanbooruUpload()) return;
 
             await runBatchProcessing({
                 batch,

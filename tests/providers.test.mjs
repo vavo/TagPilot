@@ -537,3 +537,25 @@ test('a saved tag provider still wins over DeepDanbooru and asks nothing', async
         assert.equal(toSpace(page).length, 0);
     }
 });
+
+test('DeepDanbooru consent with unusable storage: it asks, an OK uploads, a cancel sends nothing, nothing rejects', async () => {
+    for (const answer of [true, false]) {
+        const page = await ddPage();
+        page.answer = answer;
+        const getItem = page.context.localStorage.getItem;
+        page.context.localStorage.getItem = key => { if (key === 'deepdanbooruConsent') throw new Error('SecurityError'); return getItem(key); };
+        page.context.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+        await page.api.autotagSingle(page.api.getDataset()[0].id);
+        assert.equal(page.prompts.length, 1);
+        assert.equal(toSpace(page).length > 0, answer);
+    }
+});
+
+test('Tag all with no image to tag does not ask about DeepDanbooru', async () => {
+    const page = await ddPage();
+    page.api.getDataset().forEach(item => { item.tags = 'done'; });
+    page.context.document.querySelector = selector => selector === 'input[name="tag-mode"]:checked' ? { value: 'ignore' } : null;
+    await page.api.startBatchTagging();
+    assert.equal(page.prompts.length, 0);
+    assert.equal(page.fetchCalls.length, 0);
+});
