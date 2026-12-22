@@ -487,3 +487,53 @@ test('crop uses the selected ratio and output width', async () => {
     assert.equal(context.__tagpilotTest.getDataset()[0].file.name, 'image.png');
     assert.equal(context.__tagpilotTest.getDataset()[0].file.type, 'image/png');
 });
+
+// vavo's TagPilot#9 case: DeepDanbooru is the default tag model, so its first upload to the public Space needs consent.
+const ddFetch = async (url) => url.endsWith('/upload') ? { ok: true, status: 200, async json() { return ['/tmp/x.png']; } }
+    : url.endsWith('/call/v2/predict') ? { ok: true, status: 200, async json() { return { event_id: 'e1' }; } }
+    : { ok: true, status: 200, async text() { return 'event: complete\ndata: [{"label":"solo","confidences":[{"label":"solo","confidence":0.9}]}]\n\n'; } };
+const ddPage = async (initialStore = {}) => {
+    const page = await loadTagPilot({ selectedModel: null, initialStore, fetchHandler: ddFetch });
+    page.prompts = [];
+    page.answer = true;
+    page.context.confirm = (text) => { page.prompts.push(text); return page.answer; };
+    page.api.setDataset([{ file: { name: 'a.png', type: 'image/png' }, tags: '', type: 'tags' }, { file: { name: 'b.png', type: 'image/png' }, tags: '', type: 'tags' }]);
+    return page;
+};
+const toSpace = (page) => page.fetchCalls.filter(call => String(call.url).includes('hf.space'));
+
+for (const [name, run] of [['Tag image', page => page.api.autotagSingle(page.api.getDataset()[0].id)], ['Tag all', page => page.api.startBatchTagging()]]) {
+    test(`${name}: cancelling the first DeepDanbooru prompt sends no image data`, async () => {
+        const page = await ddPage();
+        assert.equal(page.api.getTagModel(), 'deepdanbooru');
+        page.answer = false;
+        await run(page);
+        assert.equal(page.prompts.length, 1);
+        assert.match(page.prompts[0], /public Hugging Face Space \(hysts-deepdanbooru\.hf\.space\)/);
+        assert.equal(page.fetchCalls.length, 0, 'no request at all');
+        assert.equal(page.localStore.get('deepdanbooruConsent'), undefined, 'a cancel is not stored');
+    });
+
+    test(`${name}: accepting the DeepDanbooru prompt uploads, and the prompt does not come back`, async () => {
+        const page = await ddPage();
+        await run(page);
+        assert.equal(page.prompts.length, 1, 'one prompt, also for two images');
+        assert.ok(toSpace(page).length > 0);
+        await run(page);
+        assert.equal(page.prompts.length, 1);
+        const reloaded = await ddPage({ deepdanbooruConsent: 'yes' });
+        await run(reloaded);
+        assert.equal(reloaded.prompts.length, 0, 'the stored answer holds after a reload');
+    });
+}
+
+test('a saved tag provider still wins over DeepDanbooru and asks nothing', async () => {
+    for (const store of [{ tagModel: 'gemini', geminiApiKey: 'k' }, { selectedModel: 'openai' }]) {
+        const page = await ddPage(store);
+        assert.notEqual(page.api.getTagModel(), 'deepdanbooru');
+        await page.api.autotagSingle(page.api.getDataset()[0].id);
+        await page.api.startBatchTagging();
+        assert.equal(page.prompts.length, 0);
+        assert.equal(toSpace(page).length, 0);
+    }
+});

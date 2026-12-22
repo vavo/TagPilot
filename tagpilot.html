@@ -2553,6 +2553,15 @@ Limit the caption to ${maxWords} words or fewer.`;
             return Math.min(1, Math.max(0, threshold));
         }
 
+        // DeepDanbooru needs no key, so nothing else tells the user that the image leaves the machine.
+        // The first upload asks once and names the public Space; the answer is kept. Cancel sends nothing.
+        function allowDeepDanbooruUpload() {
+            if (localStorage.getItem('deepdanbooruConsent') === 'yes') return true;
+            if (!confirm('DeepDanbooru sends each image to a public Hugging Face Space (hysts-deepdanbooru.hf.space), run by a third party. Send your images there?\n\nTo keep images private, cancel and choose another tag model in Settings.')) return false;
+            localStorage.setItem('deepdanbooruConsent', 'yes');
+            return true;
+        }
+
         async function fetchDeepDanbooru(path, options) {
             try {
                 return await fetch(`${DEEPDANBOORU_API_BASE}${path}`, options);
@@ -2599,6 +2608,7 @@ Limit the caption to ${maxWords} words or fewer.`;
         }
 
         async function requestDeepDanbooru(imageFile, imageMimeType) {
+            if (!allowDeepDanbooruUpload()) throw new Error('DeepDanbooru was not allowed to receive images. Nothing was sent.');
             const threshold = getDeepDanbooruThreshold();
             const filename = getFileUploadName(imageFile);
             const form = new FormData();
@@ -3408,6 +3418,7 @@ Limit the caption to ${maxWords} words or fewer.`;
             const batch = recovered || newBatchDraft('tags', document.querySelector('input[name="tag-mode"]:checked').value,
                 getTagLimit(), getTagModel(), buildTagPrompt(getTagLimit()));
             const {limit: maxTags, mode} = batch;
+            if (batch.model === 'deepdanbooru' && !allowDeepDanbooruUpload()) return;
 
             await runBatchProcessing({
                 batch,
@@ -3691,6 +3702,7 @@ Limit the caption to ${maxWords} words or fewer.`;
         async function autotagSingle(itemId) {
             const item = findDatasetItemById(itemId);
             if (!item) return;
+            if (getTagModel() === 'deepdanbooru' && !allowDeepDanbooruUpload()) return;
             setSingleProcessing(itemId, 'Tagging');
             try {
                 const tags = await generateTags(item.file);
