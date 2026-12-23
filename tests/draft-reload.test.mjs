@@ -63,6 +63,10 @@ test('a failed caption save survives a reload; restore requeues it before the sa
     let up = false, generated = 0;
     const load = () => loadTagPilot({ protocol: 'https:', search: '?embed=1', isSecureContext: true, locks: freeLocks, indexedDB: db,
         fetchHandler: hostFetch((url, options) => {
+            if (url.startsWith('/api/tagpilot/load')) {
+                // The workspace order changed while the draft was paused.
+                return { ok: true, async json() { return { files: ['two.png', 'one.png'].map(name => ({ name, b64: 'AAAA' })) }; } };
+            }
             if (url.startsWith('/api/tagpilot/generate')) {
                 generated++;
                 return up || generated === 1 ? { ok: true, status: 200, async json() { return { text: `caption ${generated}` }; } }
@@ -108,6 +112,7 @@ test('a requeued caption that fails again keeps "Not saved", blocks the handoff 
     const load = () => loadTagPilot({ protocol: 'https:', search: '?embed=1', isSecureContext: true, locks: freeLocks, indexedDB: db,
         fetchHandler: hostFetch(url => url.startsWith('/api/tagpilot/generate')
             ? { ok: true, status: 200, async json() { return { text: `caption ${++generated}` }; } }
+            : url.startsWith('/api/tagpilot/load') ? { ok: true, async json() { return { files: [{ name: 'one.png', b64: 'AAAA' }] }; } }
             : url === '/api/tagpilot/caption' ? { ok: false, status: 500, async text() { return 'workspace down'; } } : null) });
     const first = await load();
     first.api.setName('ds');

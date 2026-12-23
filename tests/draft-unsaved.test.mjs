@@ -5,7 +5,7 @@ import { loadTagPilot, hostFetch, fakeIndexedDB, freeLocks } from './harness.mjs
 const tick = () => new Promise(r => setImmediate(r));
 async function settle() { for (let i = 0; i < 20; i++) await tick(); }
 function env() {
-  const db = fakeIndexedDB(); const server = new Map(); const s = { up: false, loads: {} };
+  const db = fakeIndexedDB(); const server = new Map(); const s = { up: false, loads: { ds: [{ name: 'one.png', b64: 'AAAA' }] } };
   const load = (extra = {}) => loadTagPilot({ protocol: 'https:', search: '?embed=1', isSecureContext: true, locks: freeLocks, indexedDB: db, ...extra,
     fetchHandler: hostFetch((url, options) => {
       if (url.startsWith('/api/tagpilot/load')) {
