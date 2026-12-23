@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.3 - 2026-12-22
+
+- The Settings page has a close (×) icon button in the head, also in embed mode. Before, the embed hid the head, so the only way back was "Back to Caption images". Esc still closes Settings.
+- DeepDanbooru is the default tag model, because it needs no API key and no setup. A saved choice still wins.
+- Before the first DeepDanbooru upload, "Tag image" and "Tag all" ask once. The prompt names the public Hugging Face Space that gets the image. Cancel sends nothing. The answer is kept, so the prompt does not come back.
+
 ## v3.2 - 2026-12-16
 
 - In embed mode each caption now saves by itself. TagPilot sends it to the host with `POST /api/tagpilot/caption`. The body is `{dataset, image, text}`. A caption that has only the trigger word goes out as empty text.
