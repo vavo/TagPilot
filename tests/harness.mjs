@@ -29,7 +29,7 @@ export async function readHtml() {
 
 export async function loadTagPilot({
     selectedModel = 'openai', initialStore = {}, fetchHandler, protocol = 'file:', search = '',
-    parentOrigin = ORIGIN, parent = true, manualTimers = false,
+    parentOrigin = ORIGIN, parent = true, manualTimers = false, isSecureContext, locks, indexedDB,
 } = {}) {
     const html = await readHtml();
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1])
@@ -42,7 +42,7 @@ export async function loadTagPilot({
         return elements.get(id);
     };
     const fetchCalls = [], posted = [], timers = [], windowListeners = {}, hostParts = [];
-    const cropperInstances = [], croppedCanvasRequests = [];
+    const cropperInstances = [], croppedCanvasRequests = [], resizeCallbacks = [], body = { height: 640 };
     const clock = { now: 1000 };
     const localStore = new Map(Object.entries({ selectedModel, ...initialStore }));
     const parentWindow = {
@@ -63,7 +63,7 @@ export async function loadTagPilot({
     const documentElement = { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => 'light' };
 
     const context = {
-        console, URLSearchParams, AbortController, Blob, atob, btoa, TextDecoder, Uint8Array, JSON, Promise,
+        console, URLSearchParams, AbortController, Blob, atob, btoa, TextDecoder, Uint8Array, JSON, Promise, structuredClone, indexedDB,
         setTimeout: (callback, ms) => {
             if (manualTimers) { timers.push({ callback, ms }); return timers.length; }
             callback();
@@ -87,11 +87,13 @@ export async function loadTagPilot({
         JSZip: class { file() {} async generateAsync() { return 'zip'; } },
         Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
         MutationObserver: class { observe() {} },
+        ResizeObserver: class { constructor(callback) { resizeCallbacks.push(callback); } observe() {} },
         document: {
             getElementById: getElement,
             createElement: (tag) => Object.assign(makeElement(tag), tag === 'link' ? { rel: '' } : {}),
             addEventListener() {},
             documentElement,
+            body: { getBoundingClientRect: () => ({ height: body.height }) },
             head: makeElement('head'),
             querySelector(selector) {
                 if (selector === 'input[name="tag-mode"]:checked') return { value: 'overwrite' };
@@ -111,7 +113,7 @@ export async function loadTagPilot({
             setItem: (key, value) => localStore.set(key, value),
             removeItem: (key) => localStore.delete(key),
         },
-        location,
+        location, navigator: { locks },
         fetch: async (url, options = {}) => {
             fetchCalls.push({ url, ...options });
             return (fetchHandler || defaultFetch)(url, options);
@@ -120,7 +122,7 @@ export async function loadTagPilot({
         URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
     };
     context.window = {
-        location, parent: parent ? parentWindow : null,
+        isSecureContext, location, parent: parent ? parentWindow : null,
         addEventListener: (name, fn) => { (windowListeners[name] ||= []).push(fn); },
         scrollTo() {}, scrollY: 0, postMessage() {},
     };
@@ -130,7 +132,7 @@ export async function loadTagPilot({
     for (const source of scripts) vm.runInContext(source, context);
     vm.runInContext(`globalThis.__tagpilotTest = {
         started: tagpilotStarted, hostAdapter, isValidDatasetName,
-        openSettings, updateSettingsFields, saveSettings, generateTags, getTagModel, getCaptionModel,
+        openSettings, updateSettingsFields, render, saveSettings, generateTags, getTagModel, getCaptionModel,
         openCrop, saveCrop, applyVllmModelPreset, getTextProviderIds, autotagSingle, captionSingle,
         showPreview, cropPreviewImage, startBatchTagging, startBatchCaptioning, handleSaveToWorkspace,
         stopBatch: stopBatchProcessing, parseTags, formatTags, mergeTags, withTriggerWord, withoutTriggerWord,
@@ -139,12 +141,11 @@ export async function loadTagPilot({
         setDataset(value) { dataset = value; ensureDatasetItemIds(); },
         getDataset() { return dataset; },
         setName(value) { datasetNameInput.value = value; },
-        recoveryOff() { draftReady = true; draftBypass = true; },
         getTrigger() { return currentTriggerWord; },
     };`, context);
     const api = context.__tagpilotTest;
     await api.started;
-    api.recoveryOff();
+    if (isSecureContext === undefined) getElement('draft-without').onclick();
     // Give API keys to the providers that need them.
     for (const model of ['gemini', 'grok', 'openai', 'claude', 'vllm', 'wd14']) {
         if (elements.has(`api-key-${model}`)) elements.get(`api-key-${model}`).value = initialStore[`${model}ApiKey`] || 'test-key';
@@ -152,7 +153,7 @@ export async function loadTagPilot({
     if (localStore.get('vllmEndpoint') === undefined) localStore.set('vllmEndpoint', 'https://pod-8000.proxy.runpod.net/v1/chat/completions');
     return {
         context, api, elements, fetchCalls, localStore, cropperInstances, croppedCanvasRequests,
-        posted, timers, clock, hostParts, windowListeners, parentWindow, parent: parentWindow,
+        posted, timers, clock, body, resizeCallbacks, hostParts, windowListeners, parentWindow, parent: parentWindow,
         // Sends one message to the page as the browser would.
         send(data, extra = {}) {
             const event = { origin: ORIGIN, source: parentWindow, data, ...extra };
@@ -160,6 +161,40 @@ export async function loadTagPilot({
         },
     };
 }
+
+// A small in-memory IndexedDB for the draft store. Pass the same one to a second loadTagPilot to reload the page.
+export function fakeIndexedDB() {
+    const databases = new Map();
+    const request = result => { const r = {}; setImmediate(() => { r.result = result; r.onsuccess?.(); }); return r; };
+    const database = data => {
+        const store = name => { if (!data.has(name)) data.set(name, new Map()); return data.get(name); };
+        return {
+            createObjectStore: name => store(name),
+            transaction() {
+                const transaction = { objectStore: name => ({
+                    get: key => request(name === 'draft' && store(name).has(key) ? structuredClone(store(name).get(key)) : store(name).get(key)),
+                    put: (value, key) => { store(name).set(key, value); return request(key); },
+                    delete: key => { store(name).delete(key); return request(undefined); },
+                    clear: () => { store(name).clear(); return request(undefined); },
+                }) };
+                setImmediate(() => transaction.oncomplete?.());
+                return transaction;
+            },
+        };
+    };
+    return {
+        databases,
+        open(name) {
+            const r = {};
+            const fresh = !databases.has(name);
+            if (fresh) databases.set(name, new Map());
+            setImmediate(() => { r.result = database(databases.get(name)); if (fresh) r.onupgradeneeded?.(); r.onsuccess?.(); });
+            return r;
+        },
+    };
+}
+
+export const freeLocks = { request: async (name, options, callback) => callback({}) };
 
 export function deferred() {
     let resolve;

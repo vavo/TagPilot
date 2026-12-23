@@ -1,5 +1,27 @@
 # Changelog
 
+## v3.3 - 2026-12-22
+
+- The Settings page has a close (×) icon button in the head, also in embed mode. Before, the embed hid the head, so the only way back was "Back to Caption images". Esc still closes Settings.
+- DeepDanbooru is the default tag model, because it needs no API key and no setup. A saved choice still wins.
+- Before the first DeepDanbooru upload, "Tag image" and "Tag all" ask once. The prompt names the public Hugging Face Space that gets the image. Cancel sends nothing. The answer is kept, so the prompt does not come back.
+
+## v3.2 - 2026-12-16
+
+- In embed mode each caption now saves by itself. TagPilot sends it to the host with `POST /api/tagpilot/caption`. The body is `{dataset, image, text}`. A caption that has only the trigger word goes out as empty text.
+- Saves start after a short pause in typing, and when a caption field loses focus. One image has one request at a time, and the last text always lands last. The page also sends what is left when it closes (`pagehide`, with `keepalive`).
+- The head shows the state: "Saving…", "All changes saved" or "Not saved". After a failed save, the caption stays unsaved and a Retry button shows.
+- The embed has no "Save to workspace" button. The train button waits for the saves and stops if one failed. The "Loaded dataset" message does not show in embed mode.
+- A new `tagpilot:open` saves the open dataset first. When another dataset opens, a late answer for the old dataset does not change the new one. Standalone mode and host mode without embed are unchanged. They never call `/api/tagpilot/caption`.
+- New messages to the parent: `tagpilot:dirty` `{count}` (how many captions are not saved) and `tagpilot:height` `{px}` (the page height, so the parent can size the frame).
+- The embed keeps a browser draft only for an unfinished batch.
+- Added tests for autosave, overlapping saves, failed saves, dataset switches, `pagehide` and the two new messages.
+- Each image of each dataset has one save queue, also after you open another dataset and come back. The reopened image shows its text that is not saved yet, and a newer edit replaces an older failed one, so Retry never writes older text.
+- A trigger word change saves a caption that is only the new trigger word as empty text.
+- The embed has its own browser draft. It is cleared when the batch finishes or when you discard it, so a reload does not offer a finished batch again. Discard unlocks the editor at once. The full-page draft stays as it is.
+- The embed has no Crop. It saves captions only, so a crop would be lost when you continue. The full page keeps Crop.
+- A caption whose save failed stays in the embed's browser draft. After a reload, Restore sends it to the workspace again. Until it is saved, the head says "Not saved", the train button stops and the draft stays.
+
 ## v3.1 - 2026-12-14
 
 - The embedded Captions step is now a caption editor, as in the LoRA Pilot v6 design:
